@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.demo/
+.env
+.env.*
+!.env.example
+.vite/
+test-results/
+*.log
+.DS_Store

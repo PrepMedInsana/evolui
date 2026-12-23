@@ -1,0 +1,19 @@
+🩺 *Evolui | Rascunhos do internato*
+https://prepmedinsana.github.io/evolui/
+
+📲 *Instalação*
+Android — Abra no Chrome, toque em ⋮ e escolha “Instalar” ou “Adicionar à tela inicial”.
+iPhone — No Safari, toque em Compartilhar → Adicionar à Tela de Início → Abrir como App da Web → Adicionar.
+Computador pessoal — No Chrome ou Edge, procure o ícone de instalação na barra de endereço. No PC do hospital, basta acessar pelo navegador.
+
+🔑 *Sua conta*
+Toque em Criar conta, informe seu e-mail e escolha uma senha com pelo menos 8 caracteres. Confirme o e-mail. Se precisar, use Esqueci minha senha. Entre com a mesma conta no celular e no computador. Em PC compartilhado, não salve a senha nem marque Manter conectado.
+
+📝 *Durante o atendimento*
+1. Em Agora, toque em Novo rascunho. Use um rótulo genérico, como “Caso 1”.
+2. Toque em Inserir modelo. Em Modelos, dá para criar, importar ou duplicar. Os novos modelos vêm com compartilhamento ativado. Deixe apenas a estrutura em branco. Desmarque Compartilhar com a turma para manter um modelo privado.
+3. Em Exames, escolha a máscara, digite os valores com unidades e confira a prévia e o destino. Toque em Anexar ao rascunho.
+4. Aguarde Sincronizado. No PC, abra o mesmo caso. Confira o texto e o prontuário correto antes de colar. Copiar texto mantém a nota. Ao concluir, use Copiar e Apagar. Você tem 6 segundos para desfazer. As notas expiram em até 24 horas.
+5. Sem internet, mantenha a aba aberta até sincronizar. No fim, limpe a área de transferência e o histórico de cópias e saia da conta pelo avatar.
+
+🔒 *Regra de ouro* — Nunca inclua nome, CPF, RG, data de nascimento exata, prontuário ou outros dados que identifiquem o paciente. Siga as regras do hospital. Use a demonstração com dados fictícios para treinar.
