@@ -78,7 +78,7 @@ try {
     name: 'quadro.png',
   }
   await fixture.setContent(
-    '<style>p{font:22px Arial}</style><p>Exemplo de laudo fictício</p><p>Hemoglobina 12,3 g/dL</p><p style="page-break-before:always">Segunda folha de teste</p><p>Glicemia 95 mg/dL</p>',
+    '<style>p{font:22px Arial}</style><p>Nome: EXEMPLO FICTICIO</p><p>HemogIobina 12,3 g/dL</p><p style="page-break-before:always">Segunda folha de teste</p><p>Glicemia 95 mg/dL</p>',
   )
   const pdf = { buffer: await fixture.pdf(), name: 'digital.pdf', mimeType: 'application/pdf' }
   await fixture.setContent('<img src="' + png + '" width="710" />')
@@ -126,7 +126,13 @@ try {
   assert.match(d, /12,3 g\/dL/)
   assert.doesNotMatch(d, /Glicemia/)
   await p.getByText('Texto extraído · PDF').waitFor()
+  assert.doesNotMatch(d, /FICTICIO/)
   await capture('pdf')
+  await button('Revisar com IA').click()
+  await p.locator('.assistant .check input').check()
+  await button('Aplicar revisão').click()
+  assert.match(await text.inputValue(), /Hemoglobina 12,3/)
+  assert.equal(await check.isChecked(), false)
   await check.check()
   await button('Incluir e avançar').click()
   await p.locator('select[aria-label="Página do PDF"]').waitFor()
