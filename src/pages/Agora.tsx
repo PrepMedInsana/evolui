@@ -6,6 +6,11 @@ import {
   Copy,
   CopyCheck,
   FileText,
+  ClipboardList,
+  ListChecks,
+  Stethoscope,
+  Eye,
+  NotepadText,
   FlaskConical,
   LayoutTemplate,
   Maximize2,
@@ -17,7 +22,8 @@ import {
   X,
 } from 'lucide-react'
 import type { Workspace } from '../lib/useWorkspace'
-import { finalText, remaining, time, type Draft } from '../lib/domain'
+import { finalText, remaining, time, type Draft, type Model } from '../lib/domain'
+import { guides, readGuide, serialize, type Guide } from '../lib/clinical'
 import { Footer, Modal, Privacy, Specialty, copyText } from '../components/UI'
 type Props = {
   w: Workspace
@@ -26,15 +32,83 @@ type Props = {
   create: () => void
   remove: (d: Draft, copied: boolean) => void
   models: () => void
+  use: (m: Model) => void
   exams: () => void
 }
-export function Agora({ w, active: d, select, create, remove, models, exams }: Props) {
+function Shortcuts({ use, preferred }: { use: (m: Model) => void; preferred: string }) {
+  const options = [
+    { id: 'guia-visita', icon: ClipboardList, name: 'Visita' },
+    { id: 'guia-primeira', icon: Stethoscope, name: 'Consulta' },
+    { id: 'guia-turno', icon: ListChecks, name: 'Plantão' },
+  ]
+  const preferredGuide = guides.find(
+    (g) => g.specialty === preferred && !options.some((o) => o.id === g.id),
+  )
+  if (preferredGuide && !['Geral', 'Clínica Médica'].includes(preferred))
+    options.push({ id: preferredGuide.id, icon: NotepadText, name: preferredGuide.title })
+  return (
+    <div className="quickStart">
+      <span>Preencher por campos</span>
+      <div>
+        {options.map((o) => {
+          const m = guides.find((g) => g.id === o.id)!
+          return (
+            <button key={o.id} type="button" title={m.title} onClick={() => use(m)}>
+              <o.icon size={15} />
+              {o.name}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+function GuidedNote({
+  guide,
+  values,
+  change,
+}: {
+  guide: Guide
+  values: string[]
+  change: (s: string) => void
+}) {
+  return (
+    <div className="guidedNote">
+      <div className="routeIntro">
+        <h3>{guide.title}</h3>
+        <span>Somente o que você preencher entra na cópia.</span>
+      </div>
+      {guide.labels.map((label, i) => (
+        <label key={label}>
+          <span>{label}</span>
+          <textarea
+            aria-label={label}
+            autoComplete="off"
+            spellCheck={false}
+            rows={1}
+            placeholder="Preencher…"
+            value={values[i]}
+            onChange={(event) => {
+              const updated = [...values]
+              updated[i] = event.target.value
+              change(serialize(guide, updated))
+            }}
+          />
+        </label>
+      ))}
+    </div>
+  )
+}
+export function Agora({ w, active: d, select, create, remove, models, use, exams }: Props) {
   const [panel, set] = useState<'' | 'list' | 'details' | 'delete' | 'menu' | 'preview'>('')
   const [focus, expand] = useState(false)
   const [label, name] = useState('')
   const [specialty, special] = useState('')
   const text = useRef<HTMLTextAreaElement>(null)
   const [more, openMore] = useState(false)
+  const [free, setFree] = useState(false)
+  const structure = d && readGuide(d.content)
+  const guided = structure && !free
   const drafts = w.data.draft_evolutions
   const close = () => set('')
   const details = () => {
@@ -71,8 +145,12 @@ export function Agora({ w, active: d, select, create, remove, models, exams }: P
   useEffect(() => {
     close()
     openMore(false)
+    setFree(false)
     if (!d) expand(false)
   }, [d?.id])
+  useEffect(() => {
+    if (!d?.content) setFree(false)
+  }, [d?.content])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return
@@ -150,6 +228,7 @@ export function Agora({ w, active: d, select, create, remove, models, exams }: P
                 Usar modelo
               </button>
             </div>
+            <Shortcuts use={use} preferred={w.data.profiles[0].default_specialty} />
           </section>
         ) : (
           <section className="card editor">
@@ -198,19 +277,63 @@ export function Agora({ w, active: d, select, create, remove, models, exams }: P
                 {focus ? <Minimize2 /> : <Maximize2 />}
               </button>
             </div>
-            <div className="notes">
-              <textarea
-                className="noteText"
-                aria-label="Texto do rascunho"
-                key={d.id}
-                value={d.content}
-                ref={text}
-                maxLength={60000}
-                onChange={(e) => save({ content: e.target.value })}
-                spellCheck={false}
-                autoComplete="off"
-                placeholder="Escreva sua evolução ou insira um modelo…"
-              />
+            {structure && (
+              <div className="editorSwitch">
+                <div role="group" className="segments" aria-label="Modo de edição">
+                  <button
+                    aria-pressed={!free}
+                    className={!free ? 'on' : ''}
+                    onClick={() => setFree(false)}
+                  >
+                    Campos
+                  </button>
+                  <button
+                    aria-pressed={free}
+                    className={free ? 'on' : ''}
+                    onClick={() => setFree(true)}
+                  >
+                    Texto livre
+                  </button>
+                </div>
+                <button className="link" onClick={() => set('preview')}>
+                  <Eye size={16} />
+                  Prévia
+                </button>
+              </div>
+            )}
+            <div className="notes" key={d.id + (guided ? 'fields' : 'text')}>
+              {guided ? (
+                <GuidedNote
+                  guide={structure.guide}
+                  values={structure.values}
+                  change={(content) => {
+                    if (content.length <= 60000) save({ content })
+                    else w.notice('Limite da nota atingido. Reduza o texto antes de continuar.')
+                  }}
+                />
+              ) : (
+                <>
+                  {!d.content && !focus && <Shortcuts use={use} preferred={d.specialty} />}
+                  {structure && free && (
+                    <small className="hint">
+                      Edite após os dois-pontos. Se mudar a estrutura, a nota passa a texto livre e a
+                      cópia inclui as linhas em branco.
+                    </small>
+                  )}
+                  <textarea
+                    className="noteText"
+                    aria-label="Texto do rascunho"
+                    key={d.id}
+                    value={d.content}
+                    ref={text}
+                    maxLength={60000}
+                    onChange={(e) => save({ content: e.target.value })}
+                    spellCheck={false}
+                    autoComplete="off"
+                    placeholder="Escreva sua evolução ou insira um modelo…"
+                  />
+                </>
+              )}
               {(d.exams_notes || more) && (
                 <div className="notesExams">
                   <div className="flex items-center justify-between">
@@ -249,7 +372,12 @@ export function Agora({ w, active: d, select, create, remove, models, exams }: P
               >
                 {out.length.toLocaleString('pt-BR')} caracteres
               </button>
-              <button className="btn" disabled={!out} title="Ctrl + Enter" onClick={() => void copy()}>
+              <button
+                className="btn"
+                disabled={!out}
+                title="Ctrl + Enter"
+                onClick={() => void copy()}
+              >
                 <Copy />
                 Copiar texto
               </button>
@@ -330,7 +458,14 @@ export function Agora({ w, active: d, select, create, remove, models, exams }: P
       )}
       {d && panel === 'preview' && (
         <Modal title="Texto para o prontuário" wide close={close}>
-          <textarea readOnly value={out} className="previewText" onFocus={(e) => e.target.select()} />
+          <textarea
+            aria-label="Prévia para copiar"
+            readOnly
+            placeholder="Preencha ao menos um campo para gerar o texto."
+            value={out}
+            className="previewText"
+            onFocus={(e) => e.target.select()}
+          />
           <div className="actions">
             <button className="btn" onClick={close}>
               Voltar

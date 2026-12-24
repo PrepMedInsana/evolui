@@ -30,7 +30,8 @@ import {
 } from '../lib/domain'
 import type { Workspace } from '../lib/useWorkspace'
 import { Footer, Modal, Specialty } from '../components/UI'
-type Item = Template | Published
+import { guides, isGuide, routines, searchMatch, type Guide } from '../lib/clinical'
+type Item = Template | Published | Guide
 const icons = {
   anamnese: Stethoscope,
   evolucao: ClipboardList,
@@ -147,6 +148,7 @@ export function Models({
   const [specialty, choose] = useState('')
   const [cat, category] = useState('')
   const [group, scope] = useState('')
+  const [routine, setRoutine] = useState<(typeof routines)[number]>()
   const [detail, view] = useState<Item>()
   const [edit, form] = useState<Template>()
   const [toDelete, confirm] = useState<Template>()
@@ -162,13 +164,25 @@ export function Models({
     shared: true,
   })
 
-  const list = [...w.data.templates, ...w.data.library].filter(
-    (x) =>
-      (!group || (group === 'mine' ? isMine(x) : !isMine(x) || x.shared)) &&
-      (!specialty || specialty === x.specialty) &&
-      (!cat || cat === x.category) &&
-      simple([x.title, x.body, x.specialty, categories[x.category]].join(' ')).includes(simple(search)),
-  )
+  const list: Item[] = [...guides, ...w.data.templates, ...w.data.library].filter((x) => {
+    if (group === 'mine' && !isMine(x)) return false
+    if (group === 'group' && (isGuide(x) || (isMine(x) && !x.shared))) return false
+    if (group === 'guided' && !isGuide(x)) return false
+    if (routine && (!isGuide(x) || !x.routines.includes(routine))) return false
+    if ((specialty && specialty !== x.specialty) || (cat && cat !== x.category)) return false
+    const extra = isGuide(x) ? [...x.routines, x.keywords].join(' ') : ''
+    return searchMatch(
+      simple([x.title, x.body, x.specialty, categories[x.category], extra].join(' ')),
+      simple(search),
+    )
+  })
+  const reset = () => {
+    query('')
+    choose('')
+    category('')
+    scope('')
+    setRoutine(undefined)
+  }
   const download = (arr: Model[]) => {
     const url = URL.createObjectURL(new Blob([exportModels(arr)], { type: 'application/json' }))
     const a = document.createElement('a')
@@ -221,10 +235,19 @@ export function Models({
         <div className="segments">
           {[
             ['', 'Todos'],
+            ['guided', 'Guiados'],
             ['mine', 'Meus'],
             ['group', 'Da turma'],
           ].map(([k, v]) => (
-            <button key={k} className={group === k ? 'on' : ''} onClick={() => scope(k)}>
+            <button
+              key={k}
+              aria-pressed={group === k}
+              className={group === k ? 'on' : ''}
+              onClick={() => {
+                scope(k)
+                if (k === 'mine' || k === 'group') setRoutine(undefined)
+              }}
+            >
               {v}
             </button>
           ))}
@@ -256,6 +279,30 @@ export function Models({
           </div>
         )}
       </div>
+      <div className="routineBar">
+        {(!group || group === 'guided') && (
+          <div className="routineChips" role="group" aria-label="Filtrar por rotina">
+            {routines.map((r) => (
+              <button
+                type="button"
+                key={r}
+                aria-pressed={routine === r}
+                onClick={() => setRoutine(r === routine ? undefined : r)}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+        )}
+        <span className="matchCount" aria-live="polite">
+          {list.length} {list.length === 1 ? 'modelo' : 'modelos'}
+        </span>
+        {!!list.length && !!(routine || group || specialty || search || cat) && (
+          <button type="button" className="link" onClick={reset}>
+            Limpar filtros
+          </button>
+        )}
+      </div>
       <div className="modelGrid">
         {list.map((x) => {
           const Icon = icons[x.category]
@@ -273,12 +320,20 @@ export function Models({
               <button className="modelRead" onClick={() => view(x)}>
                 <h3>{x.title}</h3>
                 <span>{x.specialty}</span>
-                {!compact && <p>{x.body.replaceAll('\n', '  ')}</p>}
+                {!compact && (
+                  <p>{isGuide(x) ? x.labels.join(' · ') : x.body.replaceAll('\n', '  ')}</p>
+                )}
               </button>
               <div className="modelBottom">
                 <span title={isMine(x) && x.shared ? 'Compartilhado por você' : undefined}>
-                  {isMine(x) && !x.shared ? <LockKeyhole /> : <Users />}
-                  {isMine(x) ? (x.shared ? 'Publicado' : 'Privado') : 'Turma'}
+                  {isGuide(x) ? (
+                    <ClipboardList />
+                  ) : isMine(x) && !x.shared ? (
+                    <LockKeyhole />
+                  ) : (
+                    <Users />
+                  )}
+                  {isGuide(x) ? 'Guiado' : isMine(x) ? (x.shared ? 'Publicado' : 'Privado') : 'Turma'}
                 </span>
                 <button className="link" onClick={() => use(x)}>
                   {compact ? 'Inserir' : 'Usar no rascunho'}
@@ -293,15 +348,7 @@ export function Models({
         <div className="card empty">
           <FileText />
           <h2>Nenhum modelo encontrado</h2>
-          <button
-            className="btn"
-            onClick={() => {
-              query('')
-              choose('')
-              category('')
-              scope('')
-            }}
-          >
+          <button className="btn" onClick={reset}>
             Limpar filtros
           </button>
           <button className="link" onClick={() => form(fresh())}>
@@ -314,8 +361,14 @@ export function Models({
         <Modal title={detail.title} wide close={() => view(undefined)}>
           <p className="hint">
             {detail.specialty} · {categories[detail.category]} ·{' '}
-            {isMine(detail) ? 'Seu modelo' : 'Modelo da turma'}
+            {isGuide(detail) ? 'Roteiro guiado' : isMine(detail) ? 'Seu modelo' : 'Modelo da turma'}
           </p>
+          {isGuide(detail) && (
+            <p className="hint mt-2">
+              Abra em um rascunho vazio para preencher por campos. Somente os campos preenchidos
+              entram na cópia. Duplique para personalizar o texto.
+            </p>
+          )}
           <pre className="readOnly">{detail.body}</pre>
           <div className="actions wrap">
             {isMine(detail) && (
@@ -346,7 +399,9 @@ export function Models({
               className="btn"
               onClick={() => {
                 form({
-                  ...detail,
+                  body: detail.body,
+                  category: detail.category,
+                  specialty: detail.specialty,
                   ...owned(w.uid),
                   title: (detail.title + ' (cópia)').slice(0, 100),
                   shared: false,
@@ -420,12 +475,11 @@ export function Models({
               <button
                 className="btn primary"
                 onClick={() => {
-                  imported.forEach((m) => w.save('templates', { ...m, ...owned(w.uid), shared: share }))
+                  imported.forEach((m) =>
+                    w.save('templates', { ...m, ...owned(w.uid), shared: share }),
+                  )
                   load([])
-                  query('')
-                  choose('')
-                  category('')
-                  scope('')
+                  reset()
                   w.notice('Modelos importados.')
                 }}
               >

@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import {
   Activity,
   ArrowRight,
@@ -13,11 +13,14 @@ import {
   Plus,
   RotateCcw,
   ScanLine,
+  Search,
+  LayoutGrid,
   TestTubeDiagonal,
   Trash2,
 } from 'lucide-react'
 import type { Workspace } from '../lib/useWorkspace'
-import { fields, owned, transcribe, type Draft, type Snippet } from '../lib/domain'
+import { extraMasks, searchMatch } from '../lib/clinical'
+import { fields, owned, simple, transcribe, type Draft, type Snippet, type Mask } from '../lib/domain'
 import { copyText, Footer, Modal, Specialty } from '../components/UI'
 
 const icons: Record<string, typeof Activity> = {
@@ -146,16 +149,29 @@ type Props = {
   w: Workspace
   active?: Draft
   attach: (v: string) => boolean
+  dirty: (value: boolean) => void
   go: () => void
   onNew: boolean
   clearNew: () => void
 }
-export function Exams({ w, active, attach, go, onNew, clearNew }: Props) {
-  const masks = w.data.exam_snippets
+type Option = Mask & { id: string; revision: string }
+type Entry = { mask: Option; values: Record<string, string>; period: string }
+export function Exams({ w, active, attach, dirty, go, onNew, clearNew }: Props) {
+  const masks: Option[] = [...w.data.exam_snippets, ...extraMasks]
+  const [picker, browse] = useState(false)
+  const [search, query] = useState('')
+  const [batch, update] = useState<Entry[]>([])
+  const scroll = useRef<HTMLDivElement>(null)
   const [key, pick] = useState('')
   const mask = masks.find((m) => m.id === key) ?? masks[0]
   const [draft, edit] = useState<Snippet>()
-  const [values, set] = useState<Record<string, Record<string, string>>>({})
+  const personalMask = w.data.exam_snippets.find((m) => m.id === mask?.id)
+  const matches = masks.filter((m) =>
+    searchMatch(
+      simple([m.shortcut_label, m.specialty, m.exam_type, m.template_text].join(' ')),
+      simple(search),
+    ),
+  )
   const [birth] = useState(w.now)
   const [newMask] = useState<Snippet>(() => ({
     ...owned(w.uid),
@@ -168,10 +184,57 @@ export function Exams({ w, active, attach, go, onNew, clearNew }: Props) {
     edit(undefined)
     clearNew()
   }
-  const local = mask ? values[mask.revision] || {} : {}
-  const output = mask ? transcribe(mask, local) : ''
-  const clear = () => {
-    if (mask) set({ ...values, [mask.revision]: {} })
+  const entry = batch.find((e) => e.mask.revision === mask?.revision)
+  const local = entry?.values || {}
+  const revise = (patch: Partial<Pick<Entry, 'values' | 'period'>>) => {
+    const next = { mask, period: '', values: {}, ...entry, ...patch }
+    update(entry ? batch.map((e) => (e === entry ? next : e)) : [...batch, next])
+  }
+  const current =
+    mask && !fields(mask.template_text).length && !entry && batch.length === 0
+      ? [{ mask, period: '', values: {} }]
+      : batch
+  const parts = current.flatMap((e) => {
+    const text = transcribe(e.mask, e.values)
+    return text ? [{ ...e, text: (e.period.trim() ? '[' + e.period.trim() + '] ' : '') + text }] : []
+  })
+  const output = parts.map((p) => p.text).join('\n')
+  const modified = batch.some(
+    (e) => e.period || Object.values(e.values).some(Boolean) || !fields(e.mask.template_text).length,
+  )
+  useEffect(() => {
+    dirty(modified)
+    const remind = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = true
+    }
+    if (modified) window.addEventListener('beforeunload', remind)
+    return () => {
+      dirty(false)
+      window.removeEventListener('beforeunload', remind)
+    }
+  }, [modified, dirty])
+  useEffect(() => {
+    scroll.current?.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [key])
+  const clear = (item = entry) => {
+    update(batch.filter((e) => e !== item))
+  }
+  const choose = (id: string) => {
+    pick(id)
+    query('')
+    browse(false)
+  }
+  const customize = () => {
+    if (personalMask) edit(personalMask)
+    else
+      edit({
+        ...owned(w.uid),
+        specialty: mask.specialty,
+        template_text: mask.template_text,
+        exam_type: mask.exam_type,
+        shortcut_label: mask.shortcut_label + ' (cópia)',
+      })
   }
   const copy = async () =>
     w.notice(
@@ -192,35 +255,102 @@ export function Exams({ w, active, attach, go, onNew, clearNew }: Props) {
     <>
       {mask ? (
         <div className="examPage">
-          <div className="maskList">
-            {masks.map((m) => {
-              const Icon = icons[m.exam_type] || Beaker
-              return (
-                <button
-                  key={m.id}
-                  className={m.id === mask.id ? 'active' : ''}
-                  onClick={() => pick(m.id)}
-                  title={m.specialty}
-                >
-                  <Icon />
-                  {m.shortcut_label}
-                </button>
-              )
-            })}
+          <div className="maskTop">
+            <button className="btn maskBrowse" onClick={() => browse(true)}>
+              <LayoutGrid size={17} />
+              Todas <span>{masks.length}</span>
+            </button>
+            <div className="maskList" ref={scroll}>
+              {masks.map((m) => {
+                const Icon = icons[m.exam_type] || Beaker
+                return (
+                  <button
+                    key={m.id}
+                    className={m.id === mask.id ? 'active' : ''}
+                    onClick={() => choose(m.id)}
+                    aria-pressed={m.id === mask.id}
+                    title={m.specialty}
+                  >
+                    <Icon />
+                    {m.shortcut_label}
+                    {parts.some((p) => p.mask.revision === m.revision) && (
+                      <span className="dotMark" aria-label="Preenchido" />
+                    )}
+                  </button>
+                )
+              })}
+            </div>
           </div>
+          {picker && (
+            <Modal
+              title="Escolher máscara"
+              wide
+              close={() => {
+                browse(false)
+                query('')
+              }}
+            >
+              <div className="inputIcon">
+                <Search />
+                <input
+                  type="search"
+                  autoFocus
+                  aria-label="Buscar máscara"
+                  value={search}
+                  onChange={(e) => query(e.target.value)}
+                  placeholder="Exame, campo ou especialidade"
+                />
+              </div>
+              <div className="allMasks">
+                {matches.map((m) => {
+                  const Icon = icons[m.exam_type] || Beaker
+                  return (
+                    <button key={m.id} aria-pressed={m.id === mask.id} onClick={() => choose(m.id)}>
+                      <Icon size={18} />
+                      <span>
+                        {m.shortcut_label}
+                        <small>{m.specialty}</small>
+                      </span>
+                    </button>
+                  )
+                })}
+                {!matches.length && <p className="hint">Nenhuma máscara encontrada.</p>}
+              </div>
+            </Modal>
+          )}
           <div className="examBody">
             <section className="card fieldCard">
               <div className="sectionHead">
                 <h2>{mask.shortcut_label}</h2>
-                <button className="link" onClick={() => edit(mask)}>
+                <button
+                  className="link"
+                  onClick={customize}
+                  disabled={!!entry && !!personalMask}
+                  title={
+                    entry && personalMask
+                      ? 'Anexe ou limpe os valores antes de editar a máscara.'
+                      : undefined
+                  }
+                >
                   <Pencil size={15} />
-                  Editar máscara
+                  {personalMask ? 'Editar máscara' : 'Personalizar'}
                 </button>
               </div>
               <p className="hint">
-                Transcreva somente os achados disponíveis, com as unidades do laudo.
+                Inclua as unidades do laudo. Troque de máscara para juntar exames na mesma prévia.
               </p>
               <div className="fields">
+                <label className="full periodField">
+                  Coleta ou período (opcional)
+                  <input
+                    type="text"
+                    maxLength={40}
+                    autoComplete="off"
+                    value={entry?.period || ''}
+                    onChange={(e) => revise({ period: e.target.value })}
+                    placeholder="Ex. manhã ou 08h"
+                  />
+                </label>
                 {fields(mask.template_text).map((f) => {
                   const wide = /achados|conclusão|observações|outros|resultado/i.test(f)
                   const props = {
@@ -229,17 +359,26 @@ export function Exams({ w, active, attach, go, onNew, clearNew }: Props) {
                     spellCheck: false,
                     value: Object.hasOwn(local, f) ? local[f] : '',
                     onChange: (e: { target: { value: string } }) =>
-                      set({ ...values, [mask.revision]: { ...local, [f]: e.target.value } }),
+                      revise({ values: { ...local, [f]: e.target.value } }),
                   }
                   return (
                     <label className={wide ? 'full' : ''} key={f}>
                       {f}
-                      {wide ? <textarea rows={2} {...props} /> : <input autoComplete="off" {...props} />}
+                      {wide ? (
+                        <textarea rows={2} {...props} />
+                      ) : (
+                        <input autoComplete="off" {...props} />
+                      )}
                     </label>
                   )
                 })}
               </div>
-              <button className="link clear" onClick={clear}>
+              {!fields(mask.template_text).length && !entry && batch.length > 0 && (
+                <button className="btn mt-3" onClick={() => revise({})}>
+                  Incluir frase na prévia
+                </button>
+              )}
+              <button className="link clear" onClick={() => clear()}>
                 <RotateCcw size={15} />
                 Limpar campos
               </button>
@@ -253,6 +392,21 @@ export function Exams({ w, active, attach, go, onNew, clearNew }: Props) {
                 <div className={'copyPreview ' + (!output ? 'blank' : '')}>
                   {output || 'Preencha os campos para visualizar o texto do exame.'}
                 </div>
+                {parts.length > 1 && (
+                  <div className="batchTags" aria-label="Remover exames da prévia">
+                    {parts.map((part) => (
+                      <button
+                        key={part.mask.revision}
+                        aria-label={'Remover ' + part.mask.shortcut_label}
+                        onClick={() =>
+                          update(batch.filter((e) => e.mask.revision !== part.mask.revision))
+                        }
+                      >
+                        {part.mask.shortcut_label} ×
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div className="examTarget">
                   <span>Destino</span>
                   <b>{active ? active.label + ' · ' + active.specialty : 'Novo rascunho'}</b>
@@ -261,11 +415,11 @@ export function Exams({ w, active, attach, go, onNew, clearNew }: Props) {
                   className="btn primary w-full"
                   disabled={!output}
                   onClick={() => {
-                    if (attach(output)) set({})
+                    if (attach(output)) update([])
                   }}
                 >
                   <ClipboardPlus />
-                  Anexar ao rascunho
+                  {parts.length > 1 ? 'Anexar ' + parts.length + ' exames' : 'Anexar ao rascunho'}
                 </button>
                 <button className="btn w-full mt-2" disabled={!output} onClick={() => void copy()}>
                   <Copy />
@@ -273,8 +427,8 @@ export function Exams({ w, active, attach, go, onNew, clearNew }: Props) {
                 </button>
               </section>
               <p className="hint">
-                Os valores só sincronizam depois de anexados. Confira a prévia e o destino antes de sair
-                desta tela.
+                Os valores só sincronizam depois de anexados. Confira a prévia e o destino antes de
+                sair desta tela.
               </p>
               {active && (
                 <button className="link" onClick={go}>
