@@ -48,14 +48,25 @@ const opts = {
     'Access-Control-Expose-Headers': 'Content-Range',
   },
 }
+let googleEnabled = false,
+  googleURL,
+  exchange
 async function fake(route) {
   const r = route.request(),
     url = new URL(r.url()),
     method = r.method()
   const send = (json, status = 200) => route.fulfill({ ...opts, status, json })
   if (method === 'OPTIONS') return route.fulfill({ ...opts, status: 200 })
+  if (url.pathname.endsWith('/settings')) return send({ external: { google: googleEnabled } })
+  if (url.pathname.endsWith('/authorize')) {
+    googleURL = url.searchParams
+    return route.fulfill({ status: 302, headers: { location: site + '?code=amostra-simulada' } })
+  }
+  if (url.pathname.endsWith('/token') && url.searchParams.get('grant_type') === 'pkce')
+    exchange = r.postDataJSON()
   if (url.pathname.endsWith('/token'))
     return send({
+      provider_token: 'google-simulado',
       access_token: 'test-session-only',
       refresh_token: 'test-refresh-only',
       expires_in: 3600,
@@ -132,6 +143,30 @@ async function signin(p, personal = false) {
   await p.locator('.pageHead').waitFor()
 }
 try {
+  const google = await page(390, true)
+  await btn(google, 'Continuar com o Google').click()
+  await google.getByText(/ainda não foi ativado/).waitFor()
+  googleEnabled = true
+  await btn(google, 'Continuar com o Google').click()
+  await google.locator('.pageHead').waitFor({ timeout: 12000 })
+  assert.equal(googleURL.get('provider'), 'google')
+  assert.equal(googleURL.get('prompt'), 'select_account')
+  assert.equal(googleURL.get('redirect_to'), site)
+  assert.equal(googleURL.get('code_challenge_method').toLowerCase(), 's256')
+  assert.ok(googleURL.get('code_challenge'))
+  assert.equal(exchange.auth_code, 'amostra-simulada')
+  assert.ok(exchange.code_verifier)
+  assert.equal(google.url(), site)
+  assert.ok(
+    await google.evaluate(
+      () =>
+        !JSON.stringify(localStorage).includes('test-session-only') &&
+        !JSON.stringify(sessionStorage).includes('google-simulado') &&
+        JSON.stringify(sessionStorage).includes('test-session-only'),
+    ),
+  )
+  await google.context().close()
+  console.log('OK • Google PKCE e sessão de aba com provedor simulado')
   const p = await page(1410)
   await btn(p, 'Criar conta').click()
   await btn(p, 'Voltar para o login').click()
@@ -141,9 +176,21 @@ try {
   await ready(p)
   await btn(p, 'Modelos').click()
   await btn(p, 'Guiados').click()
+  for (const term of ['HGT', 'AIH', 'APAC', 'FAV']) {
+    await p.getByPlaceholder('Buscar modelos…').fill(term)
+    assert.ok((await p.locator('.model').count()) > 0)
+  }
+  await p.getByPlaceholder('Buscar modelos…').fill('')
   await btn(p, 'Vascular').click()
   await p.getByPlaceholder('Buscar modelos…').fill('FAV hemodialise')
   assert.equal(await p.locator('.model').count(), 1)
+  await btn(p, 'Opções de Acesso para hemodiálise').click()
+  await btn(p, 'Duplicar').click()
+  assert.match(await p.getByLabel('Título', { exact: true }).inputValue(), /cópia/)
+  assert.equal(await p.getByRole('dialog').locator('[type=checkbox]').isChecked(), false)
+  await btn(p, 'Cancelar').click()
+  await btn(p, 'Usar no rascunho').click()
+  await btn(p, 'Cancelar').click()
   await btn(p, 'Usar no rascunho').click()
   await btn(p, 'Abrir em novo rascunho').click()
   await p.getByLabel('Perfusão distal e pulsos', { exact: true }).fill('Exemplo fictício')
@@ -174,6 +221,7 @@ try {
     /Exemplo fictício\n\nExames complementares/,
   )
   await btn(p, 'Novo rascunho').click()
+  for (const s of ['Visita', 'Consulta', 'Plantão']) assert.ok(await btn(p, s).isVisible())
   await btn(p, 'Visita').click()
   await p.getByLabel('Queixas e evolução', { exact: true }).fill('Relato fictício\nSegunda linha')
   await btn(p, 'Copiar e Apagar').click()
@@ -188,7 +236,8 @@ try {
   await btn(p, 'Inserir modelo').click()
   await p.getByPlaceholder('Buscar modelos…').fill('SOAP')
   await btn(p, 'Inserir').click()
-  assert.match(await input(p).inputValue(), /Subjetivo/)
+  await p.getByRole('button', { name: /^Acrescentar em .* como texto/ }).click()
+  assert.match(await input(p).inputValue(), /rascunho de teste[\s\S]*Subjetivo/)
   await btn(p, 'Anexar exames').click()
   await p.getByLabel('Hb', { exact: true }).fill('13,1')
   await btn(p, 'Anexar ao rascunho').click()

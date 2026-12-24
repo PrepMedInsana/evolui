@@ -221,6 +221,17 @@ function Help({ keys, close }: { keys: boolean; close: () => void }) {
             Compartilhe somente estruturas vazias. Todas as contas logadas veem os modelos da turma.
             Em Exames, anexe os valores à nota antes de mudar de tela.
           </p>
+          {import.meta.env.MODE !== 'standalone' && (
+            <>
+              <h3>Fotografar ou importar um laudo</h3>
+              <p>
+                Em Exames, use Fotografar ou Imagem ou PDF. Recorte apenas os resultados e toque em
+                Transcrever. Confira a leitura página por página, retire identificadores, inclua na
+                prévia e confirme o destino. Só o texto anexado sincroniza. A câmera pode salvar uma
+                cópia na galeria do aparelho.
+              </p>
+            </>
+          )}
           <h3>Continue no computador</h3>
           <p>
             Com a mesma conta, aguarde “Sincronizado”. Confira o texto e o prontuário de destino.
@@ -229,7 +240,8 @@ function Help({ keys, close }: { keys: boolean; close: () => void }) {
           <h3>Ao terminar</h3>
           <p>
             Limpe a área de transferência e o histórico de cópias. Em PC compartilhado, saia da conta.
-            Este app é um apoio temporário. Siga as regras do serviço.
+            Se usou Google, encerre também a sessão Google ou feche a janela privativa. Siga as regras
+            do serviço.
           </p>
           <h3>Instalação</h3>
           <p>
@@ -327,7 +339,7 @@ export default function App(user: User) {
     notice('Modelo inserido em ' + d.label + '.')
   }
   const useModel = (model: Model) => {
-    if (active?.content.trim() && (readGuide(model.body) || readGuide(active.content))) {
+    if (active && (active.content.trim() || active.exams_notes.trim())) {
       close()
       setPendingModel({ model, target: active.id, revision: active.revision })
       return

@@ -2599,3 +2599,388 @@ kbd {
     display: none;
   }
 }
+
+/* Entrada e revisão local de laudos */
+.authBox:has(.googleLogin) .sub {
+  margin-bottom: 21px;
+}
+.googleLogin {
+  width: 100%;
+  color: var(--ink);
+  border-color: #cddbe6;
+  box-shadow: 0 2px 4px #13436108;
+}
+.googleLogin svg {
+  width: 20px;
+  height: 20px;
+}
+.loginOr {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: 19px 0;
+}
+.loginOr:before,
+.loginOr:after {
+  content: '';
+  height: 1px;
+  background: var(--rule);
+  flex: 1;
+}
+.readerBar,
+.readerLabel,
+.readerPick,
+.readerHead,
+.readerTools,
+.readerActions,
+.pageNav,
+.readerStack .check,
+.fineCrop label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.readerBar {
+  margin-bottom: 16px;
+  border: 1px solid #bfe4f7;
+  border-radius: 15px;
+  padding: 16px 18px;
+  justify-content: space-between;
+  gap: 15px;
+  flex-wrap: wrap;
+  background: linear-gradient(115deg, #effaff, #f6fcff);
+}
+.readerLabel > svg {
+  color: #087fb9;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+.readerLabel h2 {
+  font-size: 16px;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+.readerLabel p,
+.readerHead small,
+.fineCrop label {
+  font-size: 12.5px;
+  color: #45657a;
+  margin-top: 3px;
+}
+.readerPick .btn {
+  height: 44px;
+  background: #fff;
+  color: #056c9f;
+  border-color: #bfdeee;
+  gap: 8px;
+}
+.readerPick .btn:hover {
+  background: #e4f6ff;
+}
+.readerPick .btn svg {
+  width: 18px;
+}
+.readerBar input[hidden] {
+  display: none;
+}
+.readerBar > .error {
+  width: 100%;
+}
+dialog.wide:has(.readerCompare) {
+  width: min(860px, calc(100% - 26px));
+}
+.readerStack,
+.readerSource,
+.readerCompare,
+.readText {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.readerCompare.review {
+  grid-template-columns: 1.08fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+.readerCompare.review .readerSource {
+  position: sticky;
+  top: 8px;
+}
+.readerHead,
+.readerTools,
+.readerActions {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.readerHead select {
+  width: auto;
+  max-width: 100%;
+  font-size: 13px;
+  padding: 7px 10px;
+}
+.readerHead strong {
+  color: var(--sky);
+}
+.readerHead .icon {
+  min-width: 38px;
+  min-height: 40px;
+}
+.pageNav {
+  gap: 2px;
+}
+.readerStack .privacy {
+  margin: 0;
+  align-items: flex-start;
+}
+.readerStack .privacy svg {
+  flex-shrink: 0;
+}
+.readerStack .btn {
+  min-height: 45px;
+  white-space: normal;
+}
+.readerSource {
+  gap: 5px;
+}
+.readerPreview {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: auto;
+  background: #f0f5f9;
+  min-height: 90px;
+  max-height: 45dvh;
+  padding: 9px;
+  overscroll-behavior: contain;
+}
+.readerCanvas {
+  position: relative;
+  isolation: isolate;
+  width: fit-content;
+  max-width: 100%;
+  margin: auto;
+  overflow: hidden;
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+  box-shadow: 0 1px 6px #1e354014;
+}
+.readerCanvas canvas {
+  max-width: 100%;
+  max-height: 41dvh;
+  display: block;
+  height: auto;
+  width: auto;
+  pointer-events: none;
+}
+.readerCanvas.locked {
+  touch-action: auto;
+  cursor: auto;
+}
+.readerCanvas > span {
+  position: absolute;
+  display: block;
+  border: 2px solid #06b6d4;
+  box-shadow: 0 0 0 3000px #0627448c;
+  pointer-events: none;
+}
+.readerPreview.enlarged .readerCanvas {
+  max-width: none;
+  width: max-content;
+}
+.readerPreview.enlarged canvas {
+  max-height: none;
+  max-width: none;
+  width: auto;
+}
+.readerTools .link {
+  font-size: 13px;
+  gap: 6px;
+  min-height: 40px;
+}
+.readerTools .link svg {
+  width: 16px;
+  height: 16px;
+}
+.readerActions .btn {
+  flex: 1;
+}
+.readerSource .fineCrop {
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+  color: var(--sky);
+  padding-top: 8px;
+}
+.fineCrop summary {
+  cursor: pointer;
+  padding: 4px 0;
+}
+.fineCrop label {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 40px;
+}
+.fineCrop input[type='range'] {
+  accent-color: var(--blue);
+  padding: 0;
+  border: 0;
+  margin: 0;
+  min-height: 35px;
+}
+.readerStack .check {
+  align-items: flex-start;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.reviewCheck {
+  border-radius: 11px;
+  background: #f0f9ff;
+  color: #164968;
+  padding: 12px;
+}
+.reviewCheck small {
+  font-size: 12px;
+}
+.compactResult {
+  background: var(--soft);
+  color: var(--ink);
+  padding: 10px;
+  border-radius: 9px;
+  max-height: 18dvh;
+  overflow: auto;
+}
+.readText {
+  font-weight: 600;
+  gap: 7px;
+  color: var(--ink);
+}
+.readText textarea {
+  line-height: 1.5;
+  min-height: 140px;
+  resize: vertical;
+}
+.readerStack .error {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.reading {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--sky);
+  font-weight: 550;
+}
+.reading:before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  border: 2px solid #b4def2;
+  border-top-color: var(--sky);
+  border-radius: 50%;
+  animation: readerSpin 1s linear infinite;
+}
+@keyframes readerSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 800px) {
+  .authMain:has(.googleLogin) .phoneBrand {
+    margin-bottom: 24px;
+  }
+  .authBox:has(.googleLogin) .form {
+    gap: 16px;
+  }
+  .readerBar {
+    padding: 14px;
+    gap: 11px;
+  }
+  .readerLabel p {
+    font-size: 12px;
+  }
+  .readerPick {
+    flex: 1;
+    gap: 7px;
+  }
+  .readerPick .btn {
+    flex: 1;
+    padding: 8px 10px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .readerStack select,
+  .readText textarea {
+    font-size: 16px;
+  }
+}
+@media (max-width: 660px) {
+  dialog.wide:has(.readerCompare) {
+    width: 100%;
+    max-height: 96dvh;
+    margin: auto auto 0;
+    border-radius: 17px 17px 0 0;
+  }
+  .readerCompare.review {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .readerCompare.review .readerSource {
+    position: static;
+  }
+  .readerCompare.review .readerPreview {
+    max-height: 28dvh;
+  }
+  .review .readerPreview:not(.enlarged) canvas {
+    max-height: 25dvh;
+  }
+  .readerLabel h2 {
+    font-size: 15px;
+  }
+  .readerLabel > svg {
+    width: 23px;
+  }
+  .readerPick {
+    flex: 1 0 100%;
+  }
+  .readerStack .btn {
+    font-size: 14px;
+    padding: 10px 12px;
+  }
+  .readerActions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .readerHead {
+    gap: 6px;
+  }
+  .readerHead select {
+    padding-inline: 6px;
+    font-size: 14px;
+  }
+  .readText textarea {
+    height: 162px;
+  }
+}
+@media (max-width: 365px) {
+  .readerBar {
+    padding: 12px;
+  }
+  .readerPick .btn {
+    font-size: 12px;
+    padding: 8px 5px;
+    gap: 4px;
+  }
+  .readerLabel > svg {
+    display: none;
+  }
+  .readerTools .link {
+    font-size: 12px;
+  }
+  .readerTools {
+    gap: 3px;
+  }
+}

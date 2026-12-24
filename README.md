@@ -16,6 +16,17 @@ O Evolui ajuda a redigir uma nota temporária, transcrever exames e levar o text
 3. Abra **Exames → Todas** e busque uma máscara. Preencha com unidades e, se desejar, informe o horário. Escolha outra máscara para juntar os resultados na prévia. Confirme o caso e anexe o conjunto antes de trocar de tela. Só os resultados anexados entram no rascunho sincronizado.
 4. Confira o texto, use **Copiar e Apagar** e experimente **Desfazer**. Ao sair da demonstração, os dados fictícios são descartados.
 
+### Fotografias, imagens e PDFs
+
+Em **Exames**, escolha **Fotografar** (a câmera depende do navegador) ou **Imagem ou PDF**. Selecione até 12 arquivos, com limite de 25 MB cada e 50 MB no total. JPG, PNG e WebP são boas opções. HEIC precisa de suporte do navegador. PDFs com senha não são abertos.
+
+1. Escolha a página. Use **Girar** se necessário. Arraste sobre a área dos resultados para recortar ou use os controles de margens. Deixe de fora nome, prontuário, documentos, datas de nascimento, códigos de barras e outros identificadores.
+2. Toque em **Transcrever**. O leitor usa a camada de texto da página inteira do PDF quando disponível. Em fotos, recortes e digitalizações, aplica OCR em português. Se um PDF combinar texto e imagem ou vier com colunas fora de ordem, use **Ler como imagem** e confira novamente.
+3. Compare com o original. Confira sinal, vírgula decimal, separador de milhar, unidade, lateralidade, negações, resultados ausentes e valores de referência. Corrija o texto e marque a confirmação. A detecção de possíveis identificadores é parcial. A responsabilidade pela revisão é de quem transcreve.
+4. Use **Incluir e avançar** para processar outra página ou **Incluir na prévia** para terminar. A prévia pode combinar transcrições e máscaras. Confirme o caso e selecione **Anexar** ou copie o texto revisado. O Evolui não envia nada diretamente ao sistema do hospital.
+
+O app usa [PDF.js](https://mozilla.github.io/pdf.js/) e [Tesseract.js](https://github.com/naptha/tesseract.js) com recursos estáticos servidos no próprio site. Após a instalação completa do service worker, a demonstração do site funciona offline com o leitor. Os arquivos selecionados são processados na memória da página. Apenas o texto anexado passa a integrar o rascunho individual sujeito ao prazo original. O app não apaga cópias da galeria, do gerenciador de arquivos, de backups ou da área de transferência. Não fotografe prontuários ou laudos sem autorização institucional. Para treino use material fictício.
+
 ## 2. Limites importantes para o internato
 
 **Nunca transcreva identificadores.** Use rótulos genéricos. Não inclua nome, iniciais identificáveis, documentos, datas de nascimento, números de registro ou combinações de detalhes que permitam reconhecer a pessoa. Até uma narrativa sem nome pode identificar um caso raro. Nunca cole um laudo completo com cabeçalho. Revise todas as unidades, resultados e o prontuário de destino com o responsável.
@@ -37,6 +48,18 @@ O GitHub [desaconselha transações sensíveis no Pages](https://docs.github.com
 “Turma” significa **todas as contas autenticadas no projeto**, sem lista prévia de e-mails. O modo público do GitHub não abre o banco para visitantes. Se quiser limitar a turma nominalmente, restrinja o cadastro no Supabase Auth e convide os internos autorizados. Nesse modo, adapte a etapa “Criar conta” do aviso aos colegas. Ninguém da turma consegue editar o original de outro usuário. Retirar a publicação não apaga cópias, downloads ou conteúdo já usado por outro interno. Nunca salve informações de atendimento em modelos ou máscaras.
 
 ## 3. Login, confirmação e recuperação de senha
+
+### Continuar com o Google
+
+A interface verifica o provedor ao tocar no botão. A configuração precisa ser feita uma vez por quem administra o projeto. O Google autentica a conta e o Supabase autoriza o acesso individual. Esse caminho não precisa de SMTP para a entrada.
+
+1. Em [Google Auth Platform](https://console.cloud.google.com/auth/overview), selecione um projeto exclusivo para o Evolui. Configure nome, e-mail de suporte, público e contato. Peça somente os escopos de identidade, e-mail e perfil. Se o público estiver em teste, confira os usuários permitidos.
+2. Crie um cliente OAuth de aplicativo Web em [Clients](https://console.cloud.google.com/auth/clients). Use a origem de JavaScript `https://prepmedinsana.github.io` e o retorno autorizado `https://ldmguexwisdcjgdkdgbn.supabase.co/auth/v1/callback`.
+3. No [Supabase do Evolui](https://supabase.com/dashboard/project/ldmguexwisdcjgdkdgbn/auth/providers), abra Google, habilite o provedor e salve o ID e o segredo do cliente. O segredo pertence apenas ao painel. Nunca o coloque no repositório, em uma variável VITE ou em uma conversa.
+4. Confira o endereço do Pages em **Site URL** e **Redirect URLs** abaixo. Em uma janela privada, selecione **Continuar com o Google**. Conclua na mesma aba. O app usa PKCE e abre a escolha de conta. Teste em dois dispositivos com uma nota fictícia. Em computador compartilhado, deixe a opção de persistência desmarcada e feche a janela privada ao terminar.
+5. A entrada com Google não restringe a turma a uma lista de convidados. Se houver exigência de acesso exclusivo ao grupo, restrinja os cadastros no projeto antes de lançar ao público. Consulte a [integração oficial](https://supabase.com/docs/guides/auth/social-login/auth-google).
+
+### E-mail e senha
 
 1. Em **Authentication → URL Configuration**, defina **Site URL** como `https://prepmedinsana.github.io/evolui/`. Inclua a mesma URL em **Redirect URLs**, com a barra final. Se testar localmente, acrescente `http://localhost:5173/` e `http://localhost:4173/`. Se o repositório ou domínio mudar, ajuste também os links deste guia e da mensagem.
 2. Em **Authentication → Sign In / Providers → Email**, habilite e-mail e senha, mantenha a verificação de e-mail e escolha uma senha mínima de 8 caracteres ou mais. Permita cadastro se desejar o fluxo de criação pelo app.
@@ -136,7 +159,7 @@ npm run test:ui
 npm run preview
 ```
 
-O teste de navegador inicia seu próprio servidor. Usa dois contextos reais de Chromium e uma API de teste, sem envio de e-mails. O teste de banco local usa PostgreSQL via PGlite com simulação da identidade Supabase. Cron e publicação são verificados no painel do projeto real. Para a demonstração em arquivo único, execute `npm run demo` e abra `.demo/Evolui-Demo.html`. Ela não se conecta ao banco e reinicia ao recarregar.
+O teste de navegador inicia seu próprio servidor. Usa dois contextos reais de Chromium e uma API de teste, sem envio de e-mails. O teste de banco local usa PostgreSQL via PGlite com simulação da identidade Supabase. Cron e publicação são verificados no painel do projeto real. Para a demonstração em arquivo único, execute `npm run demo` e abra `.demo/Evolui-Demo.html`. A versão HTML avulsa não inclui leitor nem login. A demonstração no Pages inclui o leitor. O teste de interface usa um retorno Google simulado e documentos fictícios gerados em memória para verificar foto, recorte, PDFs e revisão sem conexão.
 
 ## 8. Estrutura completa dos fontes
 
@@ -170,6 +193,8 @@ evolui/
       client.ts                cliente Supabase e chamadas da API
       clinical.ts              roteiros guiados, máscaras adicionais e formatação
       domain.ts                tipos, transcrição e JSON
+      reader.ts                renderização de páginas e OCR local
+      transcription.ts         seleção, triagem e formatação de texto
       starter.ts               modelos, máscaras e dados fictícios
       sync.ts                  fila, revisão e expiração
       useWorkspace.ts          persistência, reconexão e Realtime
@@ -178,6 +203,7 @@ evolui/
       Agora.tsx
       Models.tsx
       Exams.tsx
+      Scanner.tsx
   supabase/
     Evolui.sql                 instalação completa
     verify.sql                 verificação reversível das políticas
@@ -186,6 +212,8 @@ evolui/
     clinical.test.mjs
     database.test.mjs
     demo.mjs
+    reader.mjs
+    reader.test.mjs
     sync.test.mjs
   README.md
   WhatsApp.txt

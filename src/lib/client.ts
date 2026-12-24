@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+import { AuthClient, createClient } from '@supabase/supabase-js'
 import { type Data, type Row } from './domain'
 import { type Change } from './sync'
 import { masks, models } from './starter'
@@ -27,11 +27,24 @@ export const clearDevice = () => {
 // O SDK usa o nome da chave como canal entre abas. Nomes independentes
 // mantêm o modo compartilhado restrito à sua aba, inclusive durante o login.
 const sdkKey = authKey + ':' + crypto.randomUUID()
-const persisted = (name: string) => name.replace(sdkKey, authKey)
+const googleKey = authKey + ':google:' + crypto.randomUUID()
+const persisted = (name: string) => name.replace(sdkKey, authKey).replace(googleKey, authKey)
+const where = (name: string) => (name.endsWith('-code-verifier') ? sessionStorage : currentStorage())
+export const googleReturn = new URLSearchParams(location.search).has('code')
+
 const storage = {
-  getItem: (k: string) => currentStorage().getItem(persisted(k)),
-  setItem: (k: string, v: string) => currentStorage().setItem(persisted(k), v),
-  removeItem: (k: string) => currentStorage().removeItem(persisted(k)),
+  getItem: (k: string) => where(k).getItem(persisted(k)),
+  setItem: (k: string, v: string) => {
+    // O Evolui só usa a sessão Supabase. Não guardar credenciais do Google.
+    if (persisted(k) === authKey) {
+      const session = JSON.parse(v)
+      delete session.provider_token
+      delete session.provider_refresh_token
+      v = JSON.stringify(session)
+    }
+    where(k).setItem(persisted(k), v)
+  },
+  removeItem: (k: string) => where(k).removeItem(persisted(k)),
 }
 export const db = standalone
   ? null
@@ -40,7 +53,8 @@ export const db = standalone
         storage,
         storageKey: sdkKey,
         detectSessionInUrl: true,
-        flowType: 'implicit',
+        // Preserva os links de confirmação e recuperação de senha por e-mail.
+        flowType: googleReturn ? 'pkce' : 'implicit',
         autoRefreshToken: true,
       },
       global: {
@@ -62,6 +76,43 @@ export const db = standalone
         },
       },
     })
+// O cliente auxiliar só inicia o redirecionamento PKCE. O cliente principal
+// troca o código, guarda a sessão na opção escolhida e inicializa a conta.
+let redirector: InstanceType<typeof AuthClient> | undefined
+export async function continueWithGoogle(keep: boolean) {
+  if (!db || !navigator.onLine) return 'Conecte-se à internet para entrar com o Google.'
+  try {
+    const response = await fetch(url + '/auth/v1/settings', {
+      headers: { apikey: key },
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      signal: AbortSignal.timeout(10000),
+    })
+    if (!response.ok) throw Error('settings')
+    if ((await response.json()).external?.google !== true)
+      return 'O login com Google ainda não foi ativado no servidor. Use a demonstração ou uma conta já confirmada.'
+    redirector ??= new AuthClient({
+      url: url + '/auth/v1',
+      headers: { apikey: key },
+      storageKey: googleKey,
+      storage,
+      skipAutoInitialize: true,
+      detectSessionInUrl: false,
+      flowType: 'pkce',
+      autoRefreshToken: false,
+    })
+    remember(keep)
+    const { error } = await redirector.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: baseURL, queryParams: { prompt: 'select_account' } },
+    })
+    if (error) throw error
+    return ''
+  } catch {
+    remember(false)
+    return 'Não foi possível abrir o Google. Confira a conexão e tente novamente.'
+  }
+}
 export async function start() {
   const { error } = await db!.rpc('evolui_start', { models, masks })
   if (error) throw error
