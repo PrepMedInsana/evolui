@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   ArrowRight,
   ChevronLeft,
@@ -12,7 +12,7 @@ import {
   Check,
   FlaskConical,
 } from 'lucide-react'
-import { baseURL, db, remember } from '../lib/client'
+import { baseURL, continueWithGoogle, db, remember } from '../lib/client'
 import { Brand } from '../components/UI'
 
 type Mode = 'in' | 'up' | 'forgot' | 'reset'
@@ -84,6 +84,11 @@ export function Login({
   const [busy, working] = useState(false)
   const [msg, tell] = useState(problem)
   const [ok, success] = useState(false)
+  useEffect(() => {
+    const back = () => working(false)
+    window.addEventListener('pageshow', back)
+    return () => window.removeEventListener('pageshow', back)
+  }, [])
   const go = (next: Mode) => {
     setMode(next)
     setPwd('')
@@ -173,6 +178,51 @@ export function Login({
           </div>
           <h1>{headings[mode]}</h1>
           <p className="sub">{captions[mode]}</p>
+          {(mode === 'in' || mode === 'up') && (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                className="btn large googleLogin"
+                onClick={async () => {
+                  working(true)
+                  success(false)
+                  tell('')
+                  const error = await continueWithGoogle(mode === 'in' && keep)
+                  if (error) {
+                    tell(error)
+                    working(false)
+                  }
+                }}
+              >
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                  <path
+                    fill="#4285f4"
+                    d="M22.6 12.25q0-1.18-.2-2.25H12v4.26h5.94a5.1 5.1 0 0 1-2.21 3.35v2.76h3.56c2.09-1.93 3.31-4.77 3.31-8.12Z"
+                  />
+                  <path
+                    fill="#34a853"
+                    d="M12 23c2.97 0 5.46-.98 7.29-2.63l-3.56-2.76c-.99.66-2.25 1.05-3.73 1.05a6.65 6.65 0 0 1-6.25-4.59H2.08v2.85A11 11 0 0 0 12 23Z"
+                  />
+                  <path
+                    fill="#fbbc05"
+                    d="M5.75 14.07a6.65 6.65 0 0 1 0-4.14V7.08H2.08a11 11 0 0 0 0 9.84Z"
+                  />
+                  <path
+                    fill="#ea4335"
+                    d="M12 5.34a5.96 5.96 0 0 1 4.21 1.64l3.16-3.16A10.59 10.59 0 0 0 12 1a11 11 0 0 0-9.92 6.08l3.67 2.85A6.65 6.65 0 0 1 12 5.34Z"
+                  />
+                </svg>
+                Continuar com o Google
+              </button>
+              {msg && !ok && (
+                <p className="error mt-2" role="status">
+                  {msg}
+                </p>
+              )}
+              <div className="loginOr">ou use seu e-mail</div>
+            </>
+          )}
           <form onSubmit={submit} className="form">
             {mode !== 'reset' && (
               <label>
@@ -231,11 +281,12 @@ export function Login({
               <label className="check">
                 <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
                 <span>
-                  Manter conectado neste aparelho<small>Marque apenas em dispositivo pessoal.</small>
+                  Manter conectado neste aparelho
+                  <small>No PC compartilhado, use uma janela privativa e saia ao terminar.</small>
                 </span>
               </label>
             )}
-            {msg && (
+            {msg && (ok || (mode !== 'in' && mode !== 'up')) && (
               <p className={ok ? 'good' : 'error'} role="status">
                 {msg}
               </p>

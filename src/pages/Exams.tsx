@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { Scanner } from './Scanner'
 import {
   Activity,
   ArrowRight,
@@ -161,6 +162,24 @@ export function Exams({ w, active, attach, dirty, go, onNew, clearNew }: Props) 
   const [picker, browse] = useState(false)
   const [search, query] = useState('')
   const [batch, update] = useState<Entry[]>([])
+  const appendReading = (reading: string) => {
+    const revision = 'scan-' + crypto.randomUUID()
+    update((old) => [
+      ...old,
+      {
+        mask: {
+          id: revision,
+          revision,
+          exam_type: 'Transcrição',
+          shortcut_label: 'Transcrição',
+          specialty: 'Geral',
+          template_text: '{{Texto}}',
+        },
+        values: { Texto: reading },
+        period: '',
+      },
+    ])
+  }
   const scroll = useRef<HTMLDivElement>(null)
   const [key, pick] = useState('')
   const mask = masks.find((m) => m.id === key) ?? masks[0]
@@ -195,7 +214,7 @@ export function Exams({ w, active, attach, dirty, go, onNew, clearNew }: Props) 
       ? [{ mask, period: '', values: {} }]
       : batch
   const parts = current.flatMap((e) => {
-    const text = transcribe(e.mask, e.values)
+    const text = e.mask.id.startsWith('scan-') ? e.values.Texto : transcribe(e.mask, e.values)
     return text ? [{ ...e, text: (e.period.trim() ? '[' + e.period.trim() + '] ' : '') + text }] : []
   })
   const output = parts.map((p) => p.text).join('\n')
@@ -255,6 +274,12 @@ export function Exams({ w, active, attach, dirty, go, onNew, clearNew }: Props) 
     <>
       {mask ? (
         <div className="examPage">
+          {import.meta.env.MODE !== 'standalone' && (
+            <Scanner
+              add={appendReading}
+              target={active ? active.label + ' · ' + active.specialty : 'Novo rascunho'}
+            />
+          )}
           <div className="maskTop">
             <button className="btn maskBrowse" onClick={() => browse(true)}>
               <LayoutGrid size={17} />
@@ -392,17 +417,22 @@ export function Exams({ w, active, attach, dirty, go, onNew, clearNew }: Props) 
                 <div className={'copyPreview ' + (!output ? 'blank' : '')}>
                   {output || 'Preencha os campos para visualizar o texto do exame.'}
                 </div>
-                {parts.length > 1 && (
+                {(parts.length > 1 || parts[0]?.mask.id.startsWith('scan-')) && (
                   <div className="batchTags" aria-label="Remover exames da prévia">
-                    {parts.map((part) => (
+                    {parts.map((part, i) => (
                       <button
                         key={part.mask.revision}
-                        aria-label={'Remover ' + part.mask.shortcut_label}
+                        aria-label={
+                          'Remover ' +
+                          part.mask.shortcut_label +
+                          (part.mask.id.startsWith('scan-') ? ' ' + (i + 1) : '')
+                        }
                         onClick={() =>
                           update(batch.filter((e) => e.mask.revision !== part.mask.revision))
                         }
                       >
-                        {part.mask.shortcut_label} ×
+                        {part.mask.shortcut_label}
+                        {part.mask.id.startsWith('scan-') ? ' ' + (i + 1) : ''} ×
                       </button>
                     ))}
                   </div>
