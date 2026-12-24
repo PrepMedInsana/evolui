@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { possibleId } from '../lib/privacy'
 import { Scanner } from './Scanner'
 import {
   Activity,
@@ -218,6 +219,7 @@ export function Exams({ w, active, attach, dirty, go, onNew, clearNew }: Props) 
     return text ? [{ ...e, text: (e.period.trim() ? '[' + e.period.trim() + '] ' : '') + text }] : []
   })
   const output = parts.map((p) => p.text).join('\n')
+  const risk = possibleId(output)
   const modified = batch.some(
     (e) => e.period || Object.values(e.values).some(Boolean) || !fields(e.mask.template_text).length,
   )
@@ -276,6 +278,7 @@ export function Exams({ w, active, attach, dirty, go, onNew, clearNew }: Props) 
         <div className="examPage">
           {import.meta.env.MODE !== 'standalone' && (
             <Scanner
+              w={w}
               add={appendReading}
               target={active ? active.label + ' · ' + active.specialty : 'Novo rascunho'}
             />
@@ -437,13 +440,18 @@ export function Exams({ w, active, attach, dirty, go, onNew, clearNew }: Props) 
                     ))}
                   </div>
                 )}
+                {risk && (
+                  <p role="alert" className="error">
+                    Possível identificação. Remova os dados pessoais antes de anexar ou copiar.
+                  </p>
+                )}
                 <div className="examTarget">
                   <span>Destino</span>
                   <b>{active ? active.label + ' · ' + active.specialty : 'Novo rascunho'}</b>
                 </div>
                 <button
                   className="btn primary w-full"
-                  disabled={!output}
+                  disabled={!output || risk}
                   onClick={() => {
                     if (attach(output)) update([])
                   }}
@@ -451,7 +459,11 @@ export function Exams({ w, active, attach, dirty, go, onNew, clearNew }: Props) 
                   <ClipboardPlus />
                   {parts.length > 1 ? 'Anexar ' + parts.length + ' exames' : 'Anexar ao rascunho'}
                 </button>
-                <button className="btn w-full mt-2" disabled={!output} onClick={() => void copy()}>
+                <button
+                  className="btn w-full mt-2"
+                  disabled={!output || risk}
+                  onClick={() => void copy()}
+                >
                   <Copy />
                   Copiar texto
                 </button>
