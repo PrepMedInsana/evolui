@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Session } from '@supabase/supabase-js'
-import { authKey, clearDevice, currentStorage, db, personal, prefix, standalone } from './lib/client'
+import {
+  authKey,
+  clearDevice,
+  currentStorage,
+  db,
+  googleReturn,
+  personal,
+  prefix,
+  standalone,
+} from './lib/client'
 import { Login } from './pages/Login'
 import { Brand } from './components/UI'
 import App from './App'
@@ -23,7 +32,10 @@ if (!standalone)
   }
 
 const recovery = location.hash.includes('type=recovery')
-const problem = /error=/.test(location.hash) ? 'O link expirou ou é inválido. Peça um novo e-mail.' : ''
+const problem =
+  googleReturn || /error(_code)?=/.test(location.search + location.hash)
+    ? 'A entrada não foi concluída. Tente de novo na mesma aba e no mesmo navegador ou peça um novo link de e-mail.'
+    : ''
 function Root() {
   const [session, set] = useState<Session | null>()
   const [demo, example] = useState(standalone)
@@ -48,7 +60,7 @@ function Root() {
         if (saved?.user?.id !== s.user.id) return
       }
       set(s)
-      if (location.hash) history.replaceState(null, '', location.pathname)
+      if (location.hash || problem) history.replaceState(null, '', location.pathname)
     })
     return () => data.subscription.unsubscribe()
   }, [])
@@ -118,7 +130,7 @@ function Root() {
         key={String(reset)}
         demo={() => example(true)}
         recover={!!session && reset}
-        problem={problem}
+        problem={session ? '' : problem}
         done={() => recover(false)}
       />
     )
