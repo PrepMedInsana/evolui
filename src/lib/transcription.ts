@@ -43,12 +43,7 @@ export function cleanText(text: string) {
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 }
-// An additional warning only. This check cannot recognize every name or clinical identifier.
-export function possibleId(s: string) {
-  return /\b(?:cpf|cns|prontu[aá]rio|cart[aã]o\s+(?:do\s+)?sus|data\s+(?:de\s+)?nasc(?:imento)?|nasc(?:imento)?\.?|nome(?:\s+do\s+paciente)?|paciente|rg|registro|telefone|endere[cç]o|respons[aá]vel|m[aã]e)\s*(?:[:#=]|\d)|\b(?:cpf|cns|prontu[aá]rio|registro)\b.{0,10}\d|\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b|\b\d{15}\b|[\w.+-]+@[\w.-]+\.\w{2,}/i.test(
-    s,
-  )
-}
+export { possibleId } from './privacy.ts'
 export function checkFiles(files: File[]) {
   if (files.length > 12 || files.reduce((n, f) => n + f.size, 0) > 50 * 1024 ** 2)
     return 'Escolha até 12 arquivos por vez, somando no máximo 50 MB.'
