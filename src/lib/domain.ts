@@ -1,3 +1,4 @@
+import { printable } from './clinical.ts'
 export const categories = {
   anamnese: 'Anamnese',
   evolucao: 'Evolução',
@@ -8,6 +9,8 @@ export const specialties = [
   'Clínica Médica',
   'Ambulatório',
   'Cirurgia',
+  'Cirurgia Vascular',
+  'Endocrinologia',
   'Ginecologia e Obstetrícia',
   'Medicina de Família',
   'Nefrologia',
@@ -85,12 +88,27 @@ export const empty = (): Data => ({
   draft_evolutions: [],
   library: [],
 })
-export const owned = (uid: string) => ({ id: id(), revision: id(), user_id: uid, updated_at: stamp() })
+export const owned = (uid: string) => ({
+  id: id(),
+  revision: id(),
+  user_id: uid,
+  updated_at: stamp(),
+})
 export function makeDraft(uid: string, specialty: string, label: string, now = Date.now()): Draft {
-  return { ...owned(uid), label, specialty, content: '', exams_notes: '', expires_at: stamp(now + DAY) }
+  return {
+    ...owned(uid),
+    label,
+    specialty,
+    content: '',
+    exams_notes: '',
+    expires_at: stamp(now + DAY),
+  }
 }
 export const finalText = (d: Draft) =>
-  join(d.content, d.exams_notes.trim() ? 'Exames complementares\n' + d.exams_notes.trim() : '')
+  join(
+    printable(d.content),
+    d.exams_notes.trim() ? 'Exames complementares\n' + d.exams_notes.trim() : '',
+  )
 export const time = (iso: string) =>
   new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 export function remaining(iso: string, now: number) {
@@ -161,6 +179,11 @@ export function importModels(text: string): Model[] {
       'exams_notes' in v
     )
       throw Error('Confira o formato do modelo ' + (i + 1) + '.')
-    return { title: v.title.trim(), category: v.category, body: v.body, specialty: v.specialty.trim() }
+    return {
+      title: v.title.trim(),
+      category: v.category,
+      body: v.body,
+      specialty: v.specialty.trim(),
+    }
   })
 }
