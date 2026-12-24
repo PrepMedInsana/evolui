@@ -12,14 +12,16 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "test:ui": "node tests/browser.mjs && node tests/reader.mjs",
+    "test:ui": "node tests/browser.mjs && node tests/reader.mjs && node tests/review.mjs",
     "demo": "node tests/demo.mjs",
     "publicar": "node scripts/publish.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.2",
+    "@noble/hashes": "2.0.1",
     "@supabase/supabase-js": "2.121.0",
     "@tesseract.js-data/por": "1.0.0",
+    "@wllama/wllama": "4.1.0",
     "lucide-react": "1.96.0",
     "pdfjs-dist": "6.5.438",
     "react": "19.3.1",

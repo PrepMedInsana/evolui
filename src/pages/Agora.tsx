@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   ChevronDown,
+  Sparkles,
   ClipboardPenLine,
   Clock3,
   Copy,
@@ -21,6 +22,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
+import { Review, type Segment } from './Review'
+import { possibleId } from '../lib/privacy'
 import type { Workspace } from '../lib/useWorkspace'
 import { finalText, remaining, time, type Draft, type Model } from '../lib/domain'
 import { guides, readGuide, serialize, type Guide } from '../lib/clinical'
@@ -107,6 +110,7 @@ export function Agora({ w, active: d, select, create, remove, models, use, exams
   const text = useRef<HTMLTextAreaElement>(null)
   const [more, openMore] = useState(false)
   const [free, setFree] = useState(false)
+  const [review, reviewing] = useState<{ source: Draft; revision: string; initial: number }>()
   const structure = d && readGuide(d.content)
   const guided = structure && !free
   const drafts = w.data.draft_evolutions
@@ -118,12 +122,80 @@ export function Agora({ w, active: d, select, create, remove, models, use, exams
       set('details')
     }
   }
+  function openReview(source: Draft, field?: 'content' | 'exams_notes') {
+    if (!d) return
+    const form = readGuide(source.content)
+    const values = form?.values || [source.content]
+    const changed = values.findIndex((v, i) => v !== (structure?.values[i] ?? d.content))
+    const first = values.findIndex((v) => !!v.trim())
+    const initial =
+      field === 'exams_notes' || (!field && first < 0 && source.exams_notes)
+        ? values.length
+        : changed >= 0
+          ? changed
+          : Math.max(first, 0)
+    reviewing({ source, revision: d.revision, initial })
+  }
   const save = (patch: Partial<Draft>) => {
-    if (d) w.save('draft_evolutions', { ...d, ...patch })
+    if (!d) return
+    const next = { ...d, ...patch }
+    for (const field of ['content', 'exams_notes'] as const) {
+      if (patch[field] !== undefined && possibleId(next[field])) {
+        openReview(next, field)
+        return
+      }
+    }
+    w.save('draft_evolutions', next)
+  }
+  const reviewed = review && readGuide(review.source.content)
+  const sections: Segment[] = !review
+    ? []
+    : reviewed
+      ? reviewed.values.map((value, i) => ({
+          title: reviewed.guide.labels[i],
+          text: value,
+          exam: /exames? (?:complementares|disponíveis)|laborat[oó]rio/i.test(
+            reviewed.guide.labels[i],
+          ),
+        }))
+      : [{ title: 'Anamnese ou evolução', text: review.source.content }]
+  if (review?.source.exams_notes)
+    sections.push({ title: 'Exames anexados', text: review.source.exams_notes, exam: true })
+  const stale =
+    !!review &&
+    (!d ||
+      d.id !== review.source.id ||
+      d.revision !== review.revision ||
+      Date.parse(d.expires_at) <= w.now)
+  const applyReview = (index: number, value: string) => {
+    if (!review || !d || stale) return
+    const exams = index === (reviewed?.values.length ?? 1)
+    const body = exams
+      ? value
+      : reviewed
+        ? serialize(
+            reviewed.guide,
+            reviewed.values.map((v, i) => (i === index ? value : v)),
+          )
+        : value
+    if (body.length > (exams ? 30000 : 60000)) {
+      w.notice('Limite do rascunho atingido. Reduza o trecho.')
+      return
+    }
+    const updated = exams ? { ...d, exams_notes: body } : { ...d, content: body }
+    if (w.save('draft_evolutions', updated) === false) return
+    reviewing(undefined)
+    w.notice('Revisão aplicada ao rascunho.')
   }
   const out = d ? finalText(d) : ''
   const copy = async (clear = false) => {
     if (!d || !out || Date.parse(d.expires_at) <= w.now) return
+    if (possibleId(out)) {
+      w.notice('Revise os possíveis identificadores antes de copiar.')
+      openReview(d, possibleId(d.exams_notes) ? 'exams_notes' : 'content')
+      close()
+      return
+    }
     if (!(await copyText(out))) {
       w.notice('A cópia falhou. Selecione e copie o texto manualmente.')
       set('preview')
@@ -145,6 +217,7 @@ export function Agora({ w, active: d, select, create, remove, models, use, exams
   useEffect(() => {
     close()
     openMore(false)
+    reviewing(undefined)
     setFree(false)
     if (!d) expand(false)
   }, [d?.id])
@@ -256,14 +329,26 @@ export function Agora({ w, active: d, select, create, remove, models, use, exams
               </button>
             </div>
             <div className="toolbar">
-              <button onClick={models}>
+              <button onClick={models} aria-label="Inserir modelo">
                 <LayoutTemplate />
-                Inserir modelo
+                <span className="wideVerb">Inserir modelo</span>
+                <span className="shortVerb">Modelo</span>
               </button>
               <span className="sep" />
-              <button onClick={exams}>
+              <button onClick={exams} aria-label="Anexar exames">
                 <FlaskConical />
-                Anexar exames
+                <span className="wideVerb">Anexar exames</span>
+                <span className="shortVerb">Exames</span>
+              </button>
+              <button
+                className="localReview"
+                aria-label="Revisar com IA"
+                title="Revisar com IA no aparelho"
+                onClick={() => openReview(d)}
+              >
+                <Sparkles />
+                <span className="wideVerb">Revisar com IA</span>
+                <span className="shortVerb">Revisar IA</span>
               </button>
               <button
                 className="icon ml-auto"
@@ -389,6 +474,16 @@ export function Agora({ w, active: d, select, create, remove, models, use, exams
           </section>
         )}
       </div>
+      {d && review && (
+        <Review
+          w={w}
+          items={sections}
+          stale={stale}
+          initial={review.initial}
+          close={() => reviewing(undefined)}
+          apply={applyReview}
+        />
+      )}
       {panel === 'list' && (
         <Modal title="Rascunhos" close={close}>
           {list}
@@ -410,7 +505,7 @@ export function Agora({ w, active: d, select, create, remove, models, use, exams
             className="form"
             onSubmit={(e) => {
               e.preventDefault()
-              if (label.trim()) {
+              if (label.trim() && !possibleId(label)) {
                 save({ label: label.trim(), specialty })
                 close()
               }
@@ -434,7 +529,10 @@ export function Agora({ w, active: d, select, create, remove, models, use, exams
             <p className="hint">
               Expira em {new Date(d.expires_at).toLocaleString('pt-BR')}. Editar não renova o prazo.
             </p>
-            <Footer cancel={close} disabled={!label.trim()} />
+            {possibleId(label) && (
+              <p className="error">Use um rótulo genérico sem identificação pessoal.</p>
+            )}
+            <Footer cancel={close} disabled={!label.trim() || possibleId(label)} />
           </form>
         </Modal>
       )}

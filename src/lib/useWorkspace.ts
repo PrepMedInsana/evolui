@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useRef } from 'react'
 import { currentStorage, db, prefix, push, snapshot, start } from './client'
 import { type Table, type Tables } from './domain'
+import { permitted, type Alias } from './review'
+import { possibleId } from './privacy'
 import { example } from './starter'
 import {
   accept,
@@ -17,6 +19,30 @@ import {
 
 export type Notice = (message: string) => void
 export function useWorkspace(uid: string, demo: boolean, notice: Notice) {
+  const model = useRef<File | undefined>(undefined)
+  const personalKey = prefix + 'dictionary:' + uid
+  const [aliases, setAliases] = useState<Alias[]>(() => {
+    if (demo) return []
+    try {
+      const list = JSON.parse(currentStorage().getItem(personalKey) || '[]')
+      return Array.isArray(list) ? list.slice(0, 100).filter(permitted) : []
+    } catch {
+      return []
+    }
+  })
+  const dictionary = (entries: Alias[]) => {
+    const allowed = entries
+      .filter(permitted)
+      .slice(0, 100)
+      .map(({ from, to }) => ({ from, to }))
+    setAliases(allowed)
+    if (!demo)
+      try {
+        currentStorage().setItem(personalKey, JSON.stringify(allowed))
+      } catch {
+        notice('Dicionário disponível apenas nesta sessão.')
+      }
+  }
   const key = prefix + 'notes:' + uid
   const s = useMemo(() => {
     if (demo) return { ...blank(), data: example(uid), ready: true }
@@ -36,7 +62,10 @@ export function useWorkspace(uid: string, demo: boolean, notice: Notice) {
   const [quota, setQuota] = useState(false)
   const [last, setLast] = useState(0)
   const [busy, setBusy] = useState(false)
-  const ctrl = useMemo(() => ({ closed: false, run: (_ms = 0, _pull = true) => {}, end: () => {} }), [s])
+  const ctrl = useMemo(
+    () => ({ closed: false, run: (_ms = 0, _pull = true) => {}, end: () => {} }),
+    [s],
+  )
   const refresh = () => {
     if (ctrl.closed) return
     render((n) => n + 1)
@@ -68,7 +97,8 @@ export function useWorkspace(uid: string, demo: boolean, notice: Notice) {
       if (ctrl.closed) return
       const delta = Date.parse(now) - (time + Date.now()) / 2
       if (Number.isFinite(delta)) s.offset = delta
-      if (reconcile(s, remote)) notice('Um registro apagado ou vencido em outro aparelho foi retirado.')
+      if (reconcile(s, remote))
+        notice('Um registro apagado ou vencido em outro aparelho foi retirado.')
       refresh()
     }
     async function sync() {
@@ -202,6 +232,14 @@ export function useWorkspace(uid: string, demo: boolean, notice: Notice) {
       notice('Este rascunho expirou.')
       return
     }
+    if (
+      !remove &&
+      'expires_at' in row &&
+      [row.label, row.content, row.exams_notes].some(possibleId)
+    ) {
+      notice('Possível identificação. Use Revisar com IA antes de salvar.')
+      return false
+    }
     change(s, table, row, remove, demo)
     refresh()
     ctrl.run(remove ? 0 : 520, false)
@@ -229,6 +267,9 @@ export function useWorkspace(uid: string, demo: boolean, notice: Notice) {
   return {
     uid,
     demo,
+    model,
+    aliases,
+    dictionary,
     save,
     data: s.data,
     now: clock(s),

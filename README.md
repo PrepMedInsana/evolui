@@ -27,6 +27,16 @@ Em **Exames**, escolha **Fotografar** (a câmera depende do navegador) ou **Imag
 
 O app usa [PDF.js](https://mozilla.github.io/pdf.js/) e [Tesseract.js](https://github.com/naptha/tesseract.js) com recursos estáticos servidos no próprio site. Após a instalação completa do service worker, a demonstração do site funciona offline com o leitor. Os arquivos selecionados são processados na memória da página. Apenas o texto anexado passa a integrar o rascunho individual sujeito ao prazo original. O app não apaga cópias da galeria, do gerenciador de arquivos, de backups ou da área de transferência. Não fotografe prontuários ou laudos sem autorização institucional. Para treino use material fictício.
 
+### Revisão local de exames e escrita
+
+- **Exames → Colar e revisar** aceita texto. Para fotografias ou PDFs, recorte a região de interesse e use **Revisar com IA** após transcrever. O leitor retira cabeçalhos e identificadores reconhecidos antes de mostrar a transcrição editável. Confira eventuais perdas na imagem. A triagem é parcial e não garante anonimato.
+- **Agora → Revisar com IA** abre um editor temporário. Escolha um campo da consulta, da evolução ou dos exames anexados. Edite a entrada, compare com a sugestão, confira e aplique. Se o rascunho mudar enquanto isso, reabra a revisão. Texto digitado diretamente na nota continua sujeito ao salvamento automático. Alguns identificadores reconhecíveis interrompem esse salvamento, mas outros podem passar. Nunca comece com dados identificáveis.
+- A revisão básica usa regras em português, um dicionário de grafias e distância de edição ponderada. A tabela destaca leituras como `4,O` e conserva o separador original. Confira valores, unidades, limites, siglas e intervalos de referência. A tabela é auxiliar e não substitui o laudo. Um traço representa uma unidade ou um valor não reconhecido.
+- Em **Meu dicionário de OCR**, cadastre uma grafia próxima de um analito da lista. Até 100 pares ficam separados por usuário no navegador, são limpos ao sair e ficam apenas na memória na demonstração. Não entram em modelos compartilhados ou exportados.
+- Para ativar o modelo generativo opcional, abra **IA de escrita · Qwen3**, baixe o [GGUF oficial Qwen3-0.6B Q8_0](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/blob/main/Qwen3-0.6B-Q8_0.gguf) em dispositivo pessoal e escolha **Selecionar modelo e revisar**. O download é externo e tem 639 MB. Guarde o arquivo para selecioná-lo de novo em outra sessão. Não instale pesos no computador compartilhado. O modelo não é especializado nem validado para assistência clínica.
+- O app confere o SHA-256 do arquivo antes da execução. O [wllama](https://github.com/ngxson/wllama) usa WebAssembly em um worker local e exige memória livre e suporte do navegador. Cada trecho de até 600 caracteres usa um contexto novo. O processamento pode demorar ou falhar em aparelhos com pouca memória. O runtime entra no cache do PWA, os pesos ficam com o usuário. O arquivo HTML avulso de demonstração só inclui a revisão básica.
+- A revisão não faz chamada a API de IA. Só variações limitadas de ortografia, pontuação e termos equivalentes são aceitas do Qwen3. O app descarta respostas que falham na comparação de palavras, sinais, valores e unidades. Confira o sentido, o contexto das negações e o lado indicado com o original. Uma resposta aprovada ainda pode estar errada. Revise antes de anexar, copiar e colar.
+
 ## 2. Limites importantes para o internato
 
 **Nunca transcreva identificadores.** Use rótulos genéricos. Não inclua nome, iniciais identificáveis, documentos, datas de nascimento, números de registro ou combinações de detalhes que permitam reconhecer a pessoa. Até uma narrativa sem nome pode identificar um caso raro. Nunca cole um laudo completo com cabeçalho. Revise todas as unidades, resultados e o prontuário de destino com o responsável.
@@ -159,6 +169,8 @@ npm run test:ui
 npm run preview
 ```
 
+Para incluir uma inferência offline real, defina a variável `EVOLUI_QWEN_FILE` com o caminho do GGUF oficial antes de executar `npm run test:ui`. Sem essa variável, o teste de revisão cobre as regras, o controle de privacidade, o dicionário e a rejeição de arquivo inválido, sem baixar o modelo.
+
 O teste de navegador inicia seu próprio servidor. Usa dois contextos reais de Chromium e uma API de teste, sem envio de e-mails. O teste de banco local usa PostgreSQL via PGlite com simulação da identidade Supabase. Cron e publicação são verificados no painel do projeto real. Para a demonstração em arquivo único, execute `npm run demo` e abra `.demo/Evolui-Demo.html`. A versão HTML avulsa não inclui leitor nem login. A demonstração no Pages inclui o leitor. O teste de interface usa um retorno Google simulado e documentos fictícios gerados em memória para verificar foto, recorte, PDFs e revisão sem conexão.
 
 ## 8. Estrutura completa dos fontes
@@ -193,6 +205,9 @@ evolui/
       client.ts                cliente Supabase e chamadas da API
       clinical.ts              roteiros guiados, máscaras adicionais e formatação
       domain.ts                tipos, transcrição e JSON
+      privacy.ts               triagem local de identificadores
+      qwen.ts                  verificação do arquivo e inferência local
+      review.ts                dicionário, reconhecimento laboratorial e validação de texto
       reader.ts                renderização de páginas e OCR local
       transcription.ts         seleção, triagem e formatação de texto
       starter.ts               modelos, máscaras e dados fictícios
@@ -204,6 +219,7 @@ evolui/
       Models.tsx
       Exams.tsx
       Scanner.tsx
+      Review.tsx
   supabase/
     Evolui.sql                 instalação completa
     verify.sql                 verificação reversível das políticas
@@ -214,6 +230,8 @@ evolui/
     demo.mjs
     reader.mjs
     reader.test.mjs
+    review.mjs
+    review.test.mjs
     sync.test.mjs
   README.md
   WhatsApp.txt

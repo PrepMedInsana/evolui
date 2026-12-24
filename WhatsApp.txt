@@ -17,4 +17,7 @@ Quando liberado pela turma, toque em Continuar com o Google. Para usar uma conta
 5. Aguarde Sincronizado. No PC, abra o mesmo caso. Confira o texto e o prontuário correto antes de colar. Copiar texto mantém a nota. Ao concluir, use Copiar e Apagar. Você tem 6 segundos para desfazer. As notas expiram em até 24 horas.
 6. Sem internet, mantenha a aba aberta até sincronizar. No fim, limpe a área de transferência e o histórico de cópias e saia da conta pelo avatar. Em PC compartilhado, use uma janela privativa e feche-a no fim, inclusive para encerrar o acesso ao Google.
 
+🔎 *Revisão no aparelho*
+Use Agora → Revisar com IA ou Exames → Colar e revisar. Em fotos e PDFs, revise depois da transcrição. Confira o texto, as negações, os sinais e as unidades com o original antes de aplicar. Abra Meu dicionário de OCR para corrigir uma grafia recorrente. A revisão básica funciona sem o Qwen3. Se quiser usar o modelo opcional, abra IA de escrita, baixe o arquivo de 639 MB só no seu aparelho e selecione-o para revisar trechos curtos. A remoção automática pode deixar dados pessoais ou cortar trechos do laudo.
+
 🔒 *Regra de ouro* — Nunca inclua nome, CPF, RG, data de nascimento exata, prontuário ou outros dados que identifiquem o paciente. Siga as regras do hospital. Use a demonstração com dados fictícios para treinar.

@@ -16,6 +16,8 @@ function readerAssets(base: string): Plugin {
     'LICENSE-tesseract.txt': 'tesseract.js/LICENSE.md',
     'LICENSE-core.txt': 'tesseract.js-core/LICENSE',
     'LICENSE-pdfjs.txt': 'pdfjs-dist/LICENSE',
+    'LICENSE-wllama.txt': '@wllama/wllama/LICENCE',
+    'LICENSE-hashes.txt': '@noble/hashes/LICENSE',
     'por.txt': '@tesseract.js-data/por/README.md',
   }
   for (const dir of ['wasm', 'standard_fonts']) {
@@ -109,7 +111,7 @@ export default defineConfig(({ mode, command }) => {
             cacheId: 'evolui-' + base.replaceAll('/', '-'),
             cleanupOutdatedCaches: true,
             globPatterns: ['**/*.{js,mjs,css,html,woff2,png,svg,webmanifest,wasm,gz,ttf,pfb}'],
-            maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+            maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
             navigateFallback: base + 'index.html',
             navigateFallbackDenylist: [/\/auth\/v1\//, /\/rest\/v1\//],
             runtimeCaching: [],
@@ -123,7 +125,7 @@ export default defineConfig(({ mode, command }) => {
             return html.replace(
               '<head>',
               `<head>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' ${allowed}; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; font-src 'self' blob: data:; base-uri 'none'; form-action 'self'; object-src 'none'; worker-src 'self'">`,
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' ${allowed}; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; font-src 'self' blob: data:; base-uri 'none'; form-action 'self'; object-src 'none'; worker-src 'self' blob:">`,
             )
           },
         },

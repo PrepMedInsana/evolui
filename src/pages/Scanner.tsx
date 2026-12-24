@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import {
   Camera,
+  Sparkles,
   FileUp,
   RotateCw,
   Crop,
@@ -12,6 +13,9 @@ import {
   ZoomOut,
   ShieldCheck,
 } from 'lucide-react'
+import { Review } from './Review'
+import type { Workspace } from '../lib/useWorkspace'
+import { redact } from '../lib/privacy'
 import { Modal } from '../components/UI'
 import {
   bounds,
@@ -24,8 +28,9 @@ import {
 } from '../lib/transcription'
 import { cut, openPage, readImage, rotate, type Sheet } from '../lib/reader'
 
-type ScannerProps = { add: (text: string) => void; target: string }
-export function Scanner({ add, target }: ScannerProps) {
+type ScannerProps = { w: Workspace; add: (text: string) => void; target: string }
+export function Scanner({ w, add, target }: ScannerProps) {
+  const [paste, open] = useState(false)
   const [files, pick] = useState<File[]>([])
   const [error, warn] = useState('')
   const added = useRef(false)
@@ -66,6 +71,10 @@ export function Scanner({ add, target }: ScannerProps) {
             <FileUp />
             Imagem ou PDF
           </button>
+          <button className="btn localPaste" onClick={() => open(true)}>
+            <Sparkles />
+            Colar e revisar
+          </button>
         </div>
         <input
           ref={camera}
@@ -91,8 +100,23 @@ export function Scanner({ add, target }: ScannerProps) {
           </p>
         )}
       </section>
+      {paste && (
+        <Review
+          w={w}
+          items={[{ text: '', title: 'Exames', exam: true }]}
+          close={() => open(false)}
+          action="Incluir na prévia"
+          apply={(_, value) => {
+            add(value)
+            open(false)
+            added.current = true
+            finish()
+          }}
+        />
+      )}
       {files.length > 0 && (
         <Reading
+          w={w}
           files={files}
           add={(s) => {
             added.current = true
@@ -106,7 +130,9 @@ export function Scanner({ add, target }: ScannerProps) {
   )
 }
 type ReadingProps = ScannerProps & { files: File[]; close: () => void }
-function Reading({ files, close, add, target }: ReadingProps) {
+function Reading({ w, files, close, add, target }: ReadingProps) {
+  const [reviewing, show] = useState(false)
+  const [filtered, reportFiltered] = useState(false)
   const [index, setIndex] = useState(0)
   const [page, setPage] = useState(1)
   const [sheet, setSheet] = useState<Sheet>()
@@ -231,7 +257,9 @@ function Reading({ files, close, add, target }: ReadingProps) {
       if (ctrl.signal.aborted) return
       if (!result.trim()) warn('Nenhum texto legível. Confira a orientação, a luz e o recorte.')
       else {
-        edit(result)
+        const { clean, removed } = redact(result)
+        reportFiltered(removed > 0)
+        edit(clean)
         setMode(method)
       }
     } catch {
@@ -248,282 +276,306 @@ function Reading({ files, close, add, target }: ReadingProps) {
   }
   const disabled = !!mode || !!busy
   return (
-    <Modal wide title={mode ? 'Conferir transcrição' : 'Transcrever exame'} close={requestClose}>
-      {confirming ? (
-        <div className="readerStack">
-          <p>Descartar o texto desta página? As leituras já incluídas na prévia serão mantidas.</p>
-          <button className="btn primary" onClick={() => confirm(false)}>
-            Continuar revisão
-          </button>
-          <button className="btn" onClick={close}>
-            Descartar leitura
-          </button>
-        </div>
-      ) : (
-        <div className="readerStack">
-          <div className="readerHead">
-            {files.length > 1 ? (
-              <select
-                disabled={disabled}
-                aria-label="Arquivo selecionado"
-                value={index}
-                onChange={(e) => changeFile(+e.target.value)}
-              >
-                {files.map((f, i) => (
-                  <option key={i} value={i}>
-                    {isPdf(f) ? 'PDF' : 'Imagem'} {i + 1} de {files.length}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <strong>{isPdf(file) ? 'PDF' : 'Imagem'}</strong>
-            )}
-            {total > 1 && (
-              <div className="pageNav">
-                <button
-                  className="icon"
-                  disabled={disabled || page === 1}
-                  aria-label="Página anterior"
-                  onClick={() => setPage(page - 1)}
-                >
-                  <ChevronLeft />
-                </button>
+    <>
+      <Modal wide title={mode ? 'Conferir transcrição' : 'Transcrever exame'} close={requestClose}>
+        {confirming ? (
+          <div className="readerStack">
+            <p>Descartar o texto desta página? As leituras já incluídas na prévia serão mantidas.</p>
+            <button className="btn primary" onClick={() => confirm(false)}>
+              Continuar revisão
+            </button>
+            <button className="btn" onClick={close}>
+              Descartar leitura
+            </button>
+          </div>
+        ) : (
+          <div className="readerStack">
+            <div className="readerHead">
+              {files.length > 1 ? (
                 <select
-                  aria-label="Página do PDF"
                   disabled={disabled}
-                  value={page}
-                  onChange={(e) => setPage(+e.target.value)}
+                  aria-label="Arquivo selecionado"
+                  value={index}
+                  onChange={(e) => changeFile(+e.target.value)}
                 >
-                  {Array.from({ length: total }, (_, i) => (
-                    <option key={i} value={i + 1}>
-                      Pág. {i + 1} de {total}
+                  {files.map((f, i) => (
+                    <option key={i} value={i}>
+                      {isPdf(f) ? 'PDF' : 'Imagem'} {i + 1} de {files.length}
                     </option>
                   ))}
                 </select>
-                <button
-                  className="icon"
-                  disabled={disabled || page === total}
-                  aria-label="Próxima página"
-                  onClick={() => setPage(page + 1)}
-                >
-                  <ChevronRight />
-                </button>
-              </div>
-            )}
-            {saved > 0 && <small role="status">{saved} na prévia</small>}
-          </div>
-          {!mode && (
-            <div className="privacy">
-              <ShieldCheck size={18} />
-              <span>
-                <strong>Exclua os identificadores.</strong> Arraste sobre a página para selecionar
-                apenas os resultados. Use fotos autorizadas e sem dados pessoais.
-              </span>
-            </div>
-          )}
-          <div className={'readerCompare' + (mode ? ' review' : '')}>
-            {sheet && (
-              <div className="readerSource">
-                <PageView
-                  image={sheet.image}
-                  zoom={zoom}
-                  box={box}
-                  select={setBox}
-                  locked={disabled}
-                />
-                <div className="readerTools">
-                  {!disabled && (
-                    <>
-                      <button
-                        className="link"
-                        onClick={() => {
-                          setSheet({ image: rotate(sheet.image), count: total })
-                          setBox(fullPage)
-                        }}
-                      >
-                        <RotateCw />
-                        Girar
-                      </button>
-                      <button className="link" disabled={!clipped} onClick={() => setBox(fullPage)}>
-                        <Crop />
-                        Página inteira
-                      </button>
-                    </>
-                  )}
-                  <button className="link" onClick={() => enlarge(!zoom)}>
-                    {zoom ? <ZoomOut /> : <ZoomIn />}
-                    {zoom ? 'Ajustar' : 'Ampliar'}
+              ) : (
+                <strong>{isPdf(file) ? 'PDF' : 'Imagem'}</strong>
+              )}
+              {total > 1 && (
+                <div className="pageNav">
+                  <button
+                    className="icon"
+                    disabled={disabled || page === 1}
+                    aria-label="Página anterior"
+                    onClick={() => setPage(page - 1)}
+                  >
+                    <ChevronLeft />
+                  </button>
+                  <select
+                    aria-label="Página do PDF"
+                    disabled={disabled}
+                    value={page}
+                    onChange={(e) => setPage(+e.target.value)}
+                  >
+                    {Array.from({ length: total }, (_, i) => (
+                      <option key={i} value={i + 1}>
+                        Pág. {i + 1} de {total}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    className="icon"
+                    disabled={disabled || page === total}
+                    aria-label="Próxima página"
+                    onClick={() => setPage(page + 1)}
+                  >
+                    <ChevronRight />
                   </button>
                 </div>
-                {!disabled && (
-                  <details className="fineCrop">
-                    <summary>Ajustar margens do recorte</summary>
-                    {(['Superior', 'Inferior', 'Esquerda', 'Direita'] as const).map((label, i) => {
-                      const margins = [box.y, 1 - box.y - box.h, box.x, 1 - box.x - box.w].map((x) =>
-                        Math.round(x * 100),
-                      )
-                      return (
-                        <label key={label}>
-                          {label}
-                          <input
-                            type="range"
-                            min="0"
-                            max={96 - margins[i ^ 1]}
-                            value={margins[i]}
-                            onChange={(e) => {
-                              margins[i] = +e.target.value
-                              const [t, b, l, r] = margins.map((v) => v / 100)
-                              setBox({ x: l, y: t, w: 1 - r - l, h: 1 - b - t })
-                            }}
-                          />
-                          {margins[i]}%
-                        </label>
-                      )
-                    })}
-                  </details>
+              )}
+              {saved > 0 && <small role="status">{saved} na prévia</small>}
+            </div>
+            {!mode && (
+              <div className="privacy">
+                <ShieldCheck size={18} />
+                <span>
+                  <strong>Exclua os identificadores.</strong> Arraste sobre a página para selecionar
+                  apenas os resultados. Use fotos autorizadas e sem dados pessoais.
+                </span>
+              </div>
+            )}
+            <div className={'readerCompare' + (mode ? ' review' : '')}>
+              {sheet && (
+                <div className="readerSource">
+                  <PageView
+                    image={sheet.image}
+                    zoom={zoom}
+                    box={box}
+                    select={setBox}
+                    locked={disabled}
+                  />
+                  <div className="readerTools">
+                    {!disabled && (
+                      <>
+                        <button
+                          className="link"
+                          onClick={() => {
+                            setSheet({ image: rotate(sheet.image), count: total })
+                            setBox(fullPage)
+                          }}
+                        >
+                          <RotateCw />
+                          Girar
+                        </button>
+                        <button className="link" disabled={!clipped} onClick={() => setBox(fullPage)}>
+                          <Crop />
+                          Página inteira
+                        </button>
+                      </>
+                    )}
+                    <button className="link" onClick={() => enlarge(!zoom)}>
+                      {zoom ? <ZoomOut /> : <ZoomIn />}
+                      {zoom ? 'Ajustar' : 'Ampliar'}
+                    </button>
+                  </div>
+                  {!disabled && (
+                    <details className="fineCrop">
+                      <summary>Ajustar margens do recorte</summary>
+                      {(['Superior', 'Inferior', 'Esquerda', 'Direita'] as const).map((label, i) => {
+                        const margins = [box.y, 1 - box.y - box.h, box.x, 1 - box.x - box.w].map(
+                          (x) => Math.round(x * 100),
+                        )
+                        return (
+                          <label key={label}>
+                            {label}
+                            <input
+                              type="range"
+                              min="0"
+                              max={96 - margins[i ^ 1]}
+                              value={margins[i]}
+                              onChange={(e) => {
+                                margins[i] = +e.target.value
+                                const [t, b, l, r] = margins.map((v) => v / 100)
+                                setBox({ x: l, y: t, w: 1 - r - l, h: 1 - b - t })
+                              }}
+                            />
+                            {margins[i]}%
+                          </label>
+                        )
+                      })}
+                    </details>
+                  )}
+                </div>
+              )}
+              {mode && (
+                <div className="readerStack">
+                  {filtered && (
+                    <p className="assistantWarn" role="status">
+                      Possíveis identificadores retirados. Compare com o original e confira se algum
+                      dado pessoal ficou no texto.
+                    </p>
+                  )}
+                  <label className="readText">
+                    Texto extraído · {mode}
+                    <textarea
+                      aria-label="Texto extraído"
+                      ref={review}
+                      rows={9}
+                      value={text}
+                      spellCheck={false}
+                      autoComplete="off"
+                      onChange={(e) => {
+                        edit(e.target.value)
+                        check(false)
+                      }}
+                    />
+                  </label>
+                  <div className="readerTools">
+                    <button className="link" disabled={!text.trim()} onClick={() => show(true)}>
+                      <Sparkles size={16} />
+                      Revisar com IA
+                    </button>
+                    <button className="link" onClick={reset}>
+                      Refazer recorte
+                    </button>
+                    {mode === 'PDF' && (
+                      <button className="link" onClick={() => void transcribe(true)}>
+                        Ler como imagem
+                      </button>
+                    )}
+                  </div>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={compact}
+                      onChange={(e) => {
+                        setCompact(e.target.checked)
+                        check(false)
+                      }}
+                    />
+                    Juntar linhas com “ | ”
+                  </label>
+                  {compact && <p className="compactResult">{output}</p>}
+                  {risk && (
+                    <p className="error" role="alert">
+                      Possível identificação. Retire nomes, números de registro e cabeçalhos antes de
+                      continuar.
+                    </p>
+                  )}
+                  {output.length > 30000 && (
+                    <p className="error">
+                      O texto excede 30.000 caracteres. Selecione um trecho menor.
+                    </p>
+                  )}
+                  <label className="check reviewCheck">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={!output || risk}
+                      onChange={(e) => check(e.target.checked)}
+                    />
+                    <span>
+                      Conferi o texto e retirei os identificadores.
+                      <small>
+                        Verifique vírgulas, sinais, valores, unidades, lados e trechos ausentes. A
+                        leitura pode errar.
+                      </small>
+                    </span>
+                  </label>
+                </div>
+              )}
+            </div>
+            {busy && (
+              <div className="readerHead">
+                <span role="status" className="reading">
+                  {busy}
+                </span>
+                {sheet && (
+                  <button className="link" onClick={cancel}>
+                    Cancelar leitura
+                  </button>
                 )}
+              </div>
+            )}
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+            {!busy && sheet && !mode && (
+              <div className="readerActions">
+                {saved > 0 && (
+                  <button className="btn" onClick={close}>
+                    Ver prévia
+                  </button>
+                )}
+                <button
+                  className="btn primary"
+                  disabled={box.w * sheet.image.width < 17 || box.h * sheet.image.height < 17}
+                  onClick={() => void transcribe()}
+                >
+                  <ScanText />
+                  {clipped ? 'Transcrever recorte' : 'Transcrever página'}
+                </button>
               </div>
             )}
             {mode && (
-              <div className="readerStack">
-                <label className="readText">
-                  Texto extraído · {mode}
-                  <textarea
-                    aria-label="Texto extraído"
-                    ref={review}
-                    rows={9}
-                    value={text}
-                    spellCheck={false}
-                    autoComplete="off"
-                    onChange={(e) => {
-                      edit(e.target.value)
-                      check(false)
-                    }}
-                  />
-                </label>
-                <div className="readerTools">
-                  <button className="link" onClick={reset}>
-                    Refazer recorte
-                  </button>
-                  {mode === 'PDF' && (
-                    <button className="link" onClick={() => void transcribe(true)}>
-                      Ler como imagem
-                    </button>
-                  )}
-                </div>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={compact}
-                    onChange={(e) => {
-                      setCompact(e.target.checked)
-                      check(false)
-                    }}
-                  />
-                  Juntar linhas com “ | ”
-                </label>
-                {compact && <p className="compactResult">{output}</p>}
-                {risk && (
-                  <p className="error" role="alert">
-                    Possível identificação. Retire nomes, números de registro e cabeçalhos antes de
-                    continuar.
-                  </p>
-                )}
-                {output.length > 30000 && (
-                  <p className="error">
-                    O texto excede 30.000 caracteres. Selecione um trecho menor.
-                  </p>
-                )}
-                <label className="check reviewCheck">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    disabled={!output || risk}
-                    onChange={(e) => check(e.target.checked)}
-                  />
-                  <span>
-                    Conferi o texto e retirei os identificadores.
-                    <small>
-                      Verifique vírgulas, sinais, valores, unidades, lados e trechos ausentes. A
-                      leitura pode errar.
-                    </small>
-                  </span>
-                </label>
-              </div>
-            )}
-          </div>
-          {busy && (
-            <div className="readerHead">
-              <span role="status" className="reading">
-                {busy}
-              </span>
-              {sheet && (
-                <button className="link" onClick={cancel}>
-                  Cancelar leitura
-                </button>
-              )}
-            </div>
-          )}
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-          {!busy && sheet && !mode && (
-            <div className="readerActions">
-              {saved > 0 && (
-                <button className="btn" onClick={close}>
-                  Ver prévia
-                </button>
-              )}
-              <button
-                className="btn primary"
-                disabled={box.w * sheet.image.width < 17 || box.h * sheet.image.height < 17}
-                onClick={() => void transcribe()}
-              >
-                <ScanText />
-                {clipped ? 'Transcrever recorte' : 'Transcrever página'}
-              </button>
-            </div>
-          )}
-          {mode && (
-            <>
-              <p className="hint">
-                Destino · {target}. Somente o texto revisado vai para a prévia. Anexe depois de
-                conferir o conjunto.
-              </p>
-              <button
-                className="btn primary"
-                disabled={!valid}
-                onClick={() => {
-                  if (!valid) return
-                  add(output)
-                  countSaved((n) => n + 1)
-                  next()
-                }}
-              >
-                <Check />
-                {more ? 'Incluir e avançar' : 'Incluir na prévia'}
-              </button>
-              {more && (
+              <>
+                <p className="hint">
+                  Destino · {target}. Somente o texto revisado vai para a prévia. Anexe depois de
+                  conferir o conjunto.
+                </p>
                 <button
-                  className="link"
+                  className="btn primary"
                   disabled={!valid}
                   onClick={() => {
-                    if (valid) {
-                      add(output)
-                      close()
-                    }
+                    if (!valid) return
+                    add(output)
+                    countSaved((n) => n + 1)
+                    next()
                   }}
                 >
-                  Incluir e finalizar
+                  <Check />
+                  {more ? 'Incluir e avançar' : 'Incluir na prévia'}
                 </button>
-              )}
-            </>
-          )}
-        </div>
+                {more && (
+                  <button
+                    className="link"
+                    disabled={!valid}
+                    onClick={() => {
+                      if (valid) {
+                        add(output)
+                        close()
+                      }
+                    }}
+                  >
+                    Incluir e finalizar
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </Modal>
+      {reviewing && (
+        <Review
+          w={w}
+          items={[{ title: 'Transcrição', text, exam: true }]}
+          close={() => show(false)}
+          apply={(_, value) => {
+            edit(value)
+            check(false)
+            show(false)
+          }}
+        />
       )}
-    </Modal>
+    </>
   )
 }
 

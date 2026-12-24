@@ -315,7 +315,7 @@ export default function App(user: User) {
     return makeDraft(user.id, specialty, 'Caso ' + i, w.now)
   }
   const activate = (d: Draft) => {
-    w.save('draft_evolutions', d)
+    if (w.save('draft_evolutions', d) === false) return false
     select(d.id)
     go(0)
   }
@@ -335,7 +335,7 @@ export default function App(user: User) {
       notice('O modelo excede o limite da nota.')
       return
     }
-    activate({ ...d, content })
+    if (activate({ ...d, content }) === false) return
     notice('Modelo inserido em ' + d.label + '.')
   }
   const useModel = (model: Model) => {
@@ -353,7 +353,7 @@ export default function App(user: User) {
       notice('Limite de exames atingido.')
       return false
     }
-    activate({ ...d, exams_notes })
+    if (activate({ ...d, exams_notes }) === false) return false
     notice('Exame anexado a ' + d.label + '.')
     return true
   }
