@@ -6,8 +6,15 @@ O Evolui ajuda a redigir uma nota temporária, transcrever exames e levar o text
 
 - O projeto Supabase **Evolui**, na região de São Paulo, tem login por e-mail, esquema instalado, RLS, publicação Realtime e limpeza por minuto. Use o [painel do projeto](https://supabase.com/dashboard/project/ldmguexwisdcjgdkdgbn). Não execute o SQL novamente nesse projeto para iniciar.
 - A URL e a chave publicável desse projeto estão em `.env.example`. O build usa esses valores se as variáveis de ambiente estiverem vazias. A chave é pública por natureza. A proteção dos registros depende da sessão e das políticas do banco.
-- O endereço planejado para o Pages é <https://prepmedinsana.github.io/evolui/>. Considere o link ativo depois de confirmar o deploy e abrir a página publicada. O passo a passo abaixo também atende uma primeira publicação a partir do ZIP.
+- O Evolui está no [GitHub Pages](https://prepmedinsana.github.io/evolui/). Para verificar uma atualização, confira o último deploy e abra a demonstração. O passo a passo abaixo também atende uma primeira publicação a partir do ZIP.
 - Antes de convidar colegas, confira as URLs, o envio de e-mails, o teste com duas contas e a autorização do serviço. O texto em `WhatsApp.txt` está pronto para encaminhar depois dessas verificações.
+
+### Para experimentar em menos de um minuto
+
+1. Abra **Explorar demonstração → Novo rascunho** e escolha **Visita**, **Consulta** ou **Plantão**. Preencha um campo com um exemplo inventado. Em **Prévia**, confira como o texto omite os itens vazios. **Texto livre** permite alterar a estrutura. Se modificar os títulos ou a ordem, o texto integral passa a valer para a cópia.
+2. Em **Modelos → Guiados**, escolha um dos 23 roteiros. Filtre pela rotina ou busque siglas como FAV, HGT, AIH e APAC. Use **Duplicar** para personalizar uma cópia. Se a nota já tiver texto, confirme o destino ao inserir um roteiro.
+3. Abra **Exames → Todas** e busque uma máscara. Preencha com unidades e, se desejar, informe o horário. Escolha outra máscara para juntar os resultados na prévia. Confirme o caso e anexe o conjunto antes de trocar de tela. Só os resultados anexados entram no rascunho sincronizado.
+4. Confira o texto, use **Copiar e Apagar** e experimente **Desfazer**. Ao sair da demonstração, os dados fictícios são descartados.
 
 ## 2. Limites importantes para o internato
 
@@ -19,7 +26,8 @@ O GitHub [desaconselha transações sensíveis no Pages](https://docs.github.com
 
 | Informação | Acesso | Duração |
 | --- | --- | --- |
-| Perfil, preferências e máscaras | Só a própria conta | Até alteração ou exclusão |
+| Roteiros guiados e máscaras adicionais em branco | Incluídos no aplicativo e na demonstração | Disponíveis offline após a primeira carga |
+| Perfil, preferências e máscaras pessoais | Só a própria conta | Até alteração ou exclusão |
 | Rascunho e exames anexados | Só a própria conta | Exclusão manual ou até 24 horas desde a criação |
 | Campos de exame ainda soltos | Só a tela atual | Até anexar, limpar, sair da tela ou expirar |
 | Modelos iniciais e duplicados | Privados por padrão | Permanentes |
@@ -160,6 +168,7 @@ evolui/
       UI.tsx                   componentes acessíveis e cópia
     lib/
       client.ts                cliente Supabase e chamadas da API
+      clinical.ts              roteiros guiados, máscaras adicionais e formatação
       domain.ts                tipos, transcrição e JSON
       starter.ts               modelos, máscaras e dados fictícios
       sync.ts                  fila, revisão e expiração
@@ -174,6 +183,7 @@ evolui/
     verify.sql                 verificação reversível das políticas
   tests/
     browser.mjs
+    clinical.test.mjs
     database.test.mjs
     demo.mjs
     sync.test.mjs
@@ -181,4 +191,4 @@ evolui/
   WhatsApp.txt
 ```
 
-O build gera o arquivo `dist/manifest.webmanifest`, o service worker e os arquivos estáticos. A configuração da PWA fica em um único lugar. Para incluir uma nova máscara padrão, altere a coleção de máscaras em `starter.ts`. Os padrões são copiados uma vez, na criação do perfil. Usuários existentes podem criar a máscara pela interface. Para outra ferramenta, como uma calculadora, mantenha a lógica independente em `src/lib` e a interface em `src/pages`.
+O build gera o arquivo `dist/manifest.webmanifest`, o service worker e os arquivos estáticos. A configuração da PWA fica em um único lugar. Os itens pessoais de `starter.ts` são copiados uma vez, na criação do perfil. Para incluir roteiros e máscaras adicionais em todas as contas, edite `clinical.ts`. Os títulos e a ordem dos campos permitem reabrir um rascunho como formulário. Preserve o formato durante o prazo de rascunhos ativos. Para outra ferramenta, como uma calculadora, mantenha a lógica independente em `src/lib` e a interface em `src/pages`.
