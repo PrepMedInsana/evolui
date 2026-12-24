@@ -139,6 +139,50 @@ try {
   await btn(p, 'Voltar para o login').click()
   await btn(p, 'Explorar demonstração').click()
   await ready(p)
+  await btn(p, 'Modelos').click()
+  await btn(p, 'Guiados').click()
+  await btn(p, 'Vascular').click()
+  await p.getByPlaceholder('Buscar modelos…').fill('FAV hemodialise')
+  assert.equal(await p.locator('.model').count(), 1)
+  await btn(p, 'Usar no rascunho').click()
+  await btn(p, 'Abrir em novo rascunho').click()
+  await p.getByLabel('Perfusão distal e pulsos', { exact: true }).fill('Exemplo fictício')
+  await btn(p, 'Texto livre').click()
+  assert.match(await input(p).inputValue(), /Perfusão distal e pulsos: Exemplo fictício/)
+  await btn(p, 'Campos').click()
+  await btn(p, 'Prévia').click()
+  assert.equal(
+    await p.getByLabel('Prévia para copiar').inputValue(),
+    'Acesso para hemodiálise\n\nPerfusão distal e pulsos: Exemplo fictício',
+  )
+  await btn(p, 'Voltar').click()
+  await btn(p, 'Anexar exames').click()
+  await p.getByLabel('Hb', { exact: true }).fill('12,1 g/dL')
+  await p.getByLabel('Coleta ou período (opcional)').fill('D1')
+  await p.locator('.maskBrowse').click()
+  await p.getByLabel('Buscar máscara').fill('doppler fav')
+  await p.locator('.allMasks button').first().click()
+  await p.getByLabel('Fluxo', { exact: true }).fill('Texto de teste')
+  await btn(p, 'Voltar ao rascunho').click()
+  await btn(p, 'Revisar exames').click()
+  await btn(p, 'Anexar 2 exames').click()
+  const expected = '[D1] Laboratório: Hb 12,1 g/dL\nDoppler de FAV: Fluxo Texto de teste'
+  assert.equal(await p.getByLabel('Exames anexados').inputValue(), expected)
+  await btn(p, 'Copiar texto').click()
+  assert.match(
+    await p.evaluate(() => navigator.clipboard.readText()),
+    /Exemplo fictício\n\nExames complementares/,
+  )
+  await btn(p, 'Novo rascunho').click()
+  await btn(p, 'Visita').click()
+  await p.getByLabel('Queixas e evolução', { exact: true }).fill('Relato fictício\nSegunda linha')
+  await btn(p, 'Copiar e Apagar').click()
+  await btn(p, 'Desfazer').click()
+  assert.equal(
+    await p.getByLabel('Queixas e evolução', { exact: true }).inputValue(),
+    'Relato fictício\nSegunda linha',
+  )
+  console.log('OK • nova nota guiada, edição livre, prévia, seleção, preservação e anexo em lote')
   await btn(p, 'Novo rascunho').click()
   await input(p).fill('rascunho de teste')
   await btn(p, 'Inserir modelo').click()
@@ -161,17 +205,15 @@ try {
   }
   await btn(p, 'Da turma').click()
   assert.equal(await p.locator('.model').count(), 3)
-  await p
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'modelos.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(
-        JSON.stringify([
-          { title: 'Importado', category: 'anamnese', specialty: 'Geral', body: 'exemplo' },
-        ]),
-      ),
-    })
+  await p.locator('input[type=file]').setInputFiles({
+    name: 'modelos.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify([
+        { title: 'Importado', category: 'anamnese', specialty: 'Geral', body: 'exemplo' },
+      ]),
+    ),
+  })
   await btn(p, 'Importar 1').click()
   await p.getByText('Importado', { exact: true }).waitFor()
   await btn(p, 'Opções de Importado').click()
@@ -231,11 +273,22 @@ try {
     b = await page(1280, true)
   await signin(a, true)
   await a.locator('.add').click()
+  await btn(a, 'Visita').click()
+  await a.getByLabel('Queixas e evolução', { exact: true }).fill('Edição entre telas')
+  await settle(a)
+  assert.match(state.draft_evolutions[0].content, /Queixas e evolução: Edição entre telas/)
+  await signin(b)
+  await ready(b)
+  assert.equal(
+    await b.getByLabel('Queixas e evolução', { exact: true }).inputValue(),
+    'Edição entre telas',
+  )
+  await btn(a, 'Texto livre').click()
   await input(a).fill('primeiro texto')
   await settle(a)
   assert.equal(state.draft_evolutions[0]?.content, 'primeiro texto')
-  await signin(b)
-  await ready(b)
+  await b.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await settle(b)
   assert.equal(await input(b).inputValue(), 'primeiro texto')
   await a.context().setOffline(true)
   await input(a).fill('edição sem rede')
