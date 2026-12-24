@@ -35,6 +35,7 @@ import {
   type Row,
 } from './lib/domain'
 import { find } from './lib/sync'
+import { readGuide, printable } from './lib/clinical'
 
 const tabs = [
   { name: 'Agora', icon: FilePenLine, create: 'Novo rascunho' },
@@ -91,8 +92,8 @@ function SyncDetails({ w, close }: { w: Workspace; close: () => void }) {
         </>
       ) : w.demo ? (
         <p>
-          Esta demonstração usa casos fictícios e funciona em memória. Ao recarregar, os exemplos voltam
-          ao estado inicial. Não há conexão com uma conta.
+          Esta demonstração usa casos fictícios e funciona em memória. Ao recarregar, os exemplos
+          voltam ao estado inicial. Não há conexão com uma conta.
         </p>
       ) : (
         <div className="form">
@@ -208,18 +209,22 @@ function Help({ keys, close }: { keys: boolean; close: () => void }) {
         <div className="guide">
           <h3>Comece em Agora</h3>
           <p>
-            Crie um rascunho e toque no lápis para usar um rótulo genérico. Nunca inclua identificadores.
-            A nota expira em até 24 horas, mesmo se você a editar.
+            Crie um rascunho e toque no lápis para usar um rótulo genérico. Nunca inclua
+            identificadores. A nota expira em até 24 horas, mesmo se você a editar.
           </p>
           <h3>Modelos e exames</h3>
           <p>
-            Compartilhe somente estruturas vazias. Todas as contas logadas veem os modelos da turma. Em
-            Exames, anexe os valores à nota antes de mudar de tela.
+            Filtre por rotina ou procure por sigla. Os modelos guiados abrem como formulário em notas
+            vazias. A prévia e a cópia omitem os campos em branco.
+          </p>
+          <p>
+            Compartilhe somente estruturas vazias. Todas as contas logadas veem os modelos da turma.
+            Em Exames, anexe os valores à nota antes de mudar de tela.
           </p>
           <h3>Continue no computador</h3>
           <p>
-            Com a mesma conta, aguarde “Sincronizado”. Confira o texto e o prontuário de destino. “Copiar
-            e Apagar” permite desfazer por 6 segundos.
+            Com a mesma conta, aguarde “Sincronizado”. Confira o texto e o prontuário de destino.
+            “Copiar e Apagar” permite desfazer por 6 segundos.
           </p>
           <h3>Ao terminar</h3>
           <p>
@@ -239,8 +244,15 @@ function Help({ keys, close }: { keys: boolean; close: () => void }) {
 export default function App(user: User) {
   const [tab, nav] = useState(0)
   const [panel, set] = useState<ModalName>('')
+  const [pendingModel, setPendingModel] = useState<{
+    model: Model
+    target: string
+    revision: string
+  }>()
   const [creating, toggle] = useState(false)
   const [selection, select] = useState<string | undefined>()
+  const [unsent, setUnsent] = useState(false)
+  const [leave, setLeave] = useState<'now' | 'models' | 'new' | 'exit'>()
   const [toast, tell] = useState<Toast>()
   const [undo, offer] = useState<Toast>()
   const msgTimer = useRef(0),
@@ -268,6 +280,16 @@ export default function App(user: User) {
     close()
     window.scrollTo(0, 0)
   }
+  const away = (intent: 'now' | 'models' | 'new' | 'exit', confirmed = false) => {
+    if (tab === 2 && unsent && !confirmed) {
+      setLeave(intent)
+      return
+    }
+    setLeave(undefined)
+    if (intent === 'exit') logout()
+    else if (intent === 'new') create()
+    else go(intent === 'models' ? 1 : 0)
+  }
   const logout = () => {
     if (w.pending) set('logout')
     else {
@@ -286,15 +308,31 @@ export default function App(user: User) {
     go(0)
   }
   const create = () => activate(draft())
-  const useModel = (m: Model) => {
-    const d = active || draft(m.specialty)
-    const content = join(d.content, m.body)
+  const insert = (m: Model, existing?: Draft) => {
+    const guided = readGuide(m.body)
+    const d = existing || draft(m.specialty === 'Geral' ? p.default_specialty : m.specialty)
+    const content = d.content.trim() ? join(printable(d.content), m.body) : m.body
+    if (!d.content.trim() && !d.exams_notes.trim() && guided && m.specialty !== 'Geral') {
+      // Nunca alterar a referência do objeto que a fila de sincronização usa.
+      return finish({ ...d, specialty: m.specialty }, content)
+    }
+    return finish(d, content)
+  }
+  function finish(d: Draft, content: string) {
     if (content.length > 60000) {
       notice('O modelo excede o limite da nota.')
       return
     }
     activate({ ...d, content })
     notice('Modelo inserido em ' + d.label + '.')
+  }
+  const useModel = (model: Model) => {
+    if (active?.content.trim() && (readGuide(model.body) || readGuide(active.content))) {
+      close()
+      setPendingModel({ model, target: active.id, revision: active.revision })
+      return
+    }
+    insert(model, active)
   }
   const attach = (value: string) => {
     const d = active || draft()
@@ -341,11 +379,12 @@ export default function App(user: User) {
       if (!w.ready || !e.altKey || document.querySelector('dialog[open]')) return
       if (['1', '2', '3'].includes(e.key)) {
         e.preventDefault()
-        go(+e.key - 1)
+        if (e.key === '3') go(2)
+        else away(e.key === '1' ? 'now' : 'models')
       }
       if (e.key.toLowerCase() === 'n') {
         e.preventDefault()
-        create()
+        away('new')
       }
     }
     window.addEventListener('keydown', onKey)
@@ -371,7 +410,7 @@ export default function App(user: User) {
           key={i}
           aria-current={tab === i ? 'page' : undefined}
           className={tab === i ? 'active' : ''}
-          onClick={() => go(i)}
+          onClick={() => (i === 2 ? go(2) : away(i === 0 ? 'now' : 'models'))}
         >
           <x.icon />
           {x.name}
@@ -415,7 +454,12 @@ export default function App(user: User) {
                 <Settings2 />
               </button>
             ) : (
-              <button title="Sair" aria-label="Sair da conta" className="icon" onClick={logout}>
+              <button
+                title="Sair"
+                aria-label="Sair da conta"
+                className="icon"
+                onClick={() => away('exit')}
+              >
                 <LogOut />
               </button>
             )}
@@ -471,7 +515,7 @@ export default function App(user: User) {
             )
           )}
           {tab !== 0 && active && (
-            <button className="back" onClick={() => go(0)}>
+            <button className="back" onClick={() => away('now')}>
               <ArrowLeft />
               {active.label} <span>· {active.specialty}</span>
             </button>
@@ -484,6 +528,7 @@ export default function App(user: User) {
               create={create}
               remove={remove}
               models={() => set('models')}
+              use={useModel}
               exams={() => go(2)}
             />
           ) : tab === 1 ? (
@@ -494,7 +539,8 @@ export default function App(user: User) {
               w={w}
               active={active}
               attach={attach}
-              go={() => go(0)}
+              go={() => away('now')}
+              dirty={setUnsent}
               onNew={creating}
               clearNew={() => toggle(false)}
             />
@@ -507,19 +553,80 @@ export default function App(user: User) {
           <BookOpen />
         </button>
       </div>
-      {panel === 'account' && <Account w={w} close={close} user={user} logout={logout} />}
+      {panel === 'account' && (
+        <Account
+          w={w}
+          close={close}
+          user={user}
+          logout={() => {
+            close()
+            away('exit')
+          }}
+        />
+      )}
+      {leave && (
+        <Modal title="Exames ainda não anexados" close={() => setLeave(undefined)}>
+          <p>
+            Os valores da prévia serão descartados ao sair. Volte para revisar e anexar ao rascunho.
+          </p>
+          <div className="actions wrap">
+            <button className="btn" onClick={() => away(leave, true)}>
+              Sair sem anexar
+            </button>
+            <button className="btn primary" onClick={() => setLeave(undefined)}>
+              Revisar exames
+            </button>
+          </div>
+        </Modal>
+      )}
       {(panel === 'help' || panel === 'keys') && <Help keys={panel === 'keys'} close={close} />}
       {panel === 'models' && (
         <Modal title="Inserir modelo" wide close={close}>
           <Models w={w} use={useModel} compact />
         </Modal>
       )}
+      {pendingModel && (
+        <Modal title="Onde usar o modelo?" close={() => setPendingModel(undefined)}>
+          <p>
+            “{pendingModel.model.title}” pode abrir em um novo caso. Para juntar textos em um mesmo
+            caso, use o editor livre e revise os títulos em branco.
+          </p>
+          <div className="form mt-4 guideChoice">
+            <button
+              className="btn primary"
+              onClick={() => {
+                insert(pendingModel.model)
+                setPendingModel(undefined)
+              }}
+            >
+              <Plus />
+              Abrir em novo rascunho
+            </button>
+            {active?.id === pendingModel.target && active.revision === pendingModel.revision ? (
+              <button
+                className="btn"
+                onClick={() => {
+                  insert(pendingModel.model, active)
+                  setPendingModel(undefined)
+                }}
+              >
+                Acrescentar em {active.label} como texto
+              </button>
+            ) : (
+              <p className="error">O rascunho mudou ou expirou. Reabra para revisar.</p>
+            )}
+            <button className="link" onClick={() => setPendingModel(undefined)}>
+              Cancelar
+            </button>
+          </div>
+        </Modal>
+      )}
       {panel === 'sync' && <SyncDetails w={w} close={close} />}
       {panel === 'logout' && (
         <Modal title="Há alterações pendentes" close={close}>
           <p>
-            Sair agora remove as mudanças locais ainda não enviadas. Exclusões pendentes podem permanecer
-            no servidor até a expiração.
+            Sair agora remove as mudanças locais ainda não enviadas. Exclusões pendentes podem
+            permanecer no servidor até a expiração.
           </p>
           <div className="actions wrap">
             <button className="btn" onClick={close}>

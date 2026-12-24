@@ -2207,3 +2207,395 @@ kbd {
     margin-left: 0;
   }
 }
+
+/* Modelos guiados, escolha por rotina e transcrição em conjunto */
+.routineBar,
+.routineChips,
+.editorSwitch,
+.quickStart > div,
+.maskTop,
+.batchTags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.routineBar {
+  margin: 0 0 18px;
+}
+.routineChips button,
+.batchTags button,
+.quickStart button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 10px;
+  padding: 7px 12px;
+  background: white;
+  color: #37516c;
+  font-size: 13px;
+  min-height: 38px;
+  border: 1px solid var(--border);
+}
+.routineChips button[aria-pressed='true'],
+.allMasks button[aria-pressed='true'] {
+  background: #e5f6ff;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+.matchCount {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.modelRead h3,
+.modelRead span,
+.modelBottom span,
+.allMasks button span,
+.quickStart button {
+  overflow-wrap: anywhere;
+}
+.modelGrid .model {
+  min-width: 0;
+}
+.modelRead {
+  flex: 1;
+}
+.modelBottom .link {
+  margin-left: auto;
+}
+.modelBottom .link svg {
+  flex-shrink: 0;
+}
+.modelPage .modelBar {
+  margin: 16px 0 13px;
+  flex-wrap: wrap;
+}
+.modelBar .segments {
+  min-width: 0;
+}
+.quickStart {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 560;
+}
+.quickStart button {
+  background: #f5faff;
+  color: #095d90;
+  border-color: #dbeaf6;
+}
+.quickStart button svg,
+.allMasks button svg {
+  color: var(--blue);
+  flex-shrink: 0;
+}
+.card.empty .quickStart {
+  width: auto;
+  align-items: center;
+  margin-block: 10px;
+}
+.card.empty .quickStart > div {
+  justify-content: center;
+}
+.quickStart button:hover,
+.routineChips button:hover,
+.allMasks button:hover {
+  background: #eaf7ff;
+  border-color: #b4dbf6;
+}
+.editorSwitch {
+  padding: 10px 25px 0;
+  justify-content: space-between;
+}
+.editorSwitch .segments {
+  padding: 3px;
+  background: #eef3f9;
+}
+.editorSwitch .segments button {
+  min-height: 32px;
+  font-size: 12.5px;
+}
+.editorSwitch .link {
+  min-height: 38px;
+}
+.guidedNote {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px 16px;
+}
+.routeIntro {
+  grid-column: 1/-1;
+}
+.routeIntro h3 {
+  font-size: 17px;
+  font-weight: 680;
+  letter-spacing: -0.025em;
+}
+.routeIntro span {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+  font-size: 13px;
+}
+.guidedNote label {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  color: #364b60;
+  font-weight: 550;
+  font-size: 13px;
+}
+.guidedNote label:focus-within span {
+  color: var(--sky);
+}
+.guidedNote textarea {
+  min-height: 52px;
+  max-height: 46dvh;
+  padding: 13px 12px;
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.6;
+  resize: vertical;
+  field-sizing: content;
+}
+.guidedNote label:nth-child(2),
+.guidedNote label:last-child:nth-child(even) {
+  grid-column: 1/-1;
+}
+.guidedNote + .notesExams {
+  flex-shrink: 0;
+}
+.maskTop {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  gap: 11px;
+}
+.maskTop .maskList {
+  flex: 1;
+  min-width: 0;
+}
+.maskBrowse {
+  padding: 10px 13px;
+  min-height: 44px;
+  color: var(--sky);
+  border-color: #b9d9ee;
+}
+.maskBrowse span {
+  color: var(--sky);
+  font-size: 12px;
+  background: #e6f5fd;
+  border-radius: 7px;
+  padding: 2px 5px;
+}
+.maskList button {
+  min-height: 44px;
+}
+.dotMark {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #0891b2;
+  box-shadow: 0 0 0 2px #cffafe;
+}
+.allMasks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 17px;
+}
+.allMasks button {
+  border: 1px solid var(--rule);
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 11px 14px;
+}
+.allMasks button small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 440;
+}
+.batchTags {
+  margin: -3px 0 13px;
+}
+.batchTags button {
+  font-size: 12px;
+  color: var(--sky);
+  background: var(--soft);
+}
+.copyPreview {
+  max-height: 40dvh;
+  overflow: auto;
+}
+.periodField {
+  max-width: 360px;
+}
+.fieldCard .sectionHead {
+  gap: 13px;
+  align-items: baseline;
+}
+.fieldCard .sectionHead h2 {
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+.fieldCard .sectionHead .link {
+  flex-shrink: 0;
+}
+.guideChoice .btn {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1120px) {
+  .guidedNote {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .routineChips {
+    width: 100%;
+  }
+  .matchCount {
+    margin-left: 0;
+  }
+}
+@media (max-width: 800px) {
+  body:has(.editor) .toasts {
+    bottom: calc(153px + env(safe-area-inset-bottom));
+  }
+  body:has(.work.focus .editor) .toasts {
+    bottom: calc(85px + env(safe-area-inset-bottom));
+  }
+  .quickStart > div {
+    gap: 6px;
+  }
+  .quickStart button {
+    font-size: 12.5px;
+    min-height: 40px;
+    padding: 8px 11px;
+  }
+  .routineChips button {
+    min-height: 41px;
+  }
+  .editorSwitch {
+    padding: 7px 16px 0;
+  }
+  .editorSwitch .segments button {
+    min-height: 37px;
+  }
+  .editorSwitch .link {
+    font-size: 12.5px;
+  }
+  .guidedNote {
+    gap: 14px;
+  }
+  .editor:has(.guidedNote) {
+    min-height: 485px;
+  }
+  .modelPage .modelBar {
+    row-gap: 7px;
+  }
+  .fieldCard .sectionHead .link {
+    min-height: 42px;
+  }
+  .previewCard .btn {
+    min-height: 46px;
+  }
+}
+@media (max-width: 560px) {
+  .modelBar .segments {
+    padding: 3px;
+    gap: 1px;
+  }
+  .modelBar .segments button {
+    font-size: 12.5px;
+    padding: 5px 6px;
+    min-height: 40px;
+    white-space: nowrap;
+  }
+  .routineChips {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .routineChips button {
+    padding: 7px;
+    font-size: 12.5px;
+    min-height: 40px;
+  }
+  .routineBar {
+    margin-bottom: 12px;
+  }
+  .routineBar .link {
+    margin-left: auto;
+    min-height: 30px;
+  }
+  .quickStart button {
+    padding: 7px 9px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .editorSwitch {
+    padding-inline: 13px;
+  }
+  .editorSwitch .segments button {
+    padding: 5px 10px;
+  }
+  .allMasks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .maskBrowse {
+    padding-inline: 10px;
+    font-size: 13px;
+    gap: 6px;
+  }
+  .maskTop {
+    gap: 6px;
+  }
+  .fieldCard .sectionHead h2 {
+    font-size: 17px;
+  }
+  .fieldCard .sectionHead .link {
+    font-size: 12px;
+  }
+  .fieldCard .fields {
+    margin-top: 16px;
+    gap: 13px;
+  }
+  .fieldCard input {
+    min-width: 0;
+  }
+  .card.editor:has(.guidedNote) {
+    min-height: 470px;
+  }
+  .work.focus .card.editor:has(.guidedNote) {
+    min-height: 0;
+  }
+}
+@media (max-width: 375px) {
+  .quickStart > div button svg {
+    display: none;
+  }
+  .editorSwitch .segments button {
+    padding-inline: 7px;
+  }
+  .modelBar .segments button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+  .fieldCard .sectionHead .link svg {
+    display: none;
+  }
+  .maskBrowse span {
+    display: none;
+  }
+}
